@@ -1,0 +1,23 @@
+# Unreal Engine generated directories
+Binaries/
+DerivedDataCache/
+Intermediate/
+Saved/
+
+# IDE and generated project files
+.vs/
+.vscode/
+*.sln
+*.suo
+*.xcworkspace/
+*.xcodeproj/
+*.xcuserstate
+
+# Logs and operating-system files
+*.log
+.DS_Store
+
+# Build artifacts
+Build/Receipts/
+Build/InstalledBuilds/
+
