@@ -15,5 +15,9 @@ public:
     bool IsDribbled() const { return DribblingPlayer.IsValid(); }
 protected:
     TWeakObjectPtr<class ACharacter> DribblingPlayer;
+    float TimeSinceTouch=0.f;
+    float TouchCooldown=0.f;
+    virtual void BeginPlay() override;
     virtual void Tick(float DeltaSeconds) override;
+    void EndDribble();
 };

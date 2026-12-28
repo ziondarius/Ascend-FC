@@ -1,6 +1,7 @@
 #include "AscendPlayerCharacter.h"
 #include "AscendBall.h"
-#include "Animation/AnimSequence.h"
+#include "Animation/AnimSingleNodeInstance.h"
+#include "Animation/BlendSpace.h"
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -16,22 +17,46 @@ AAscendPlayerCharacter::AAscendPlayerCharacter()
     bUseControllerRotationYaw=false;
     static ConstructorHelpers::FObjectFinder<USkeletalMesh> Manny(TEXT("/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple.SKM_Manny_Simple"));
     if(Manny.Succeeded()){GetMesh()->SetSkeletalMesh(Manny.Object);GetMesh()->SetRelativeLocation(FVector(0,0,-92));GetMesh()->SetRelativeRotation(FRotator(0,-90,0));}
-    static ConstructorHelpers::FObjectFinder<UAnimSequence> Idle(TEXT("/Game/Characters/Mannequins/Anims/Unarmed/MM_Idle.MM_Idle"));
-    static ConstructorHelpers::FObjectFinder<UAnimSequence> Walk(TEXT("/Game/Characters/Mannequins/Anims/Unarmed/Walk/MF_Unarmed_Walk_Fwd.MF_Unarmed_Walk_Fwd"));
-    static ConstructorHelpers::FObjectFinder<UAnimSequence> Jog(TEXT("/Game/Characters/Mannequins/Anims/Unarmed/Jog/MF_Unarmed_Jog_Fwd.MF_Unarmed_Jog_Fwd"));
-    if(Idle.Succeeded())IdleAnimation=Idle.Object;if(Walk.Succeeded())WalkAnimation=Walk.Object;if(Jog.Succeeded())JogAnimation=Jog.Object;
-    CameraBoom=CreateDefaultSubobject<USpringArmComponent>(TEXT("BroadcastCameraBoom"));CameraBoom->SetupAttachment(RootComponent);CameraBoom->TargetArmLength=1450;CameraBoom->SetRelativeRotation(FRotator(-62,-35,0));CameraBoom->SetUsingAbsoluteRotation(true);CameraBoom->bUsePawnControlRotation=false;CameraBoom->bDoCollisionTest=false;
+    static ConstructorHelpers::FObjectFinder<UBlendSpace> BlendSpace(TEXT("/Game/Characters/Mannequins/Anims/Unarmed/BS_Idle_Walk_Run.BS_Idle_Walk_Run"));
+    if(BlendSpace.Succeeded())LocomotionBlendSpace=BlendSpace.Object;
+    CameraBoom=CreateDefaultSubobject<USpringArmComponent>(TEXT("TacticalCameraBoom"));CameraBoom->SetupAttachment(RootComponent);CameraBoom->TargetArmLength=TacticalDistance;CameraBoom->SetRelativeRotation(FRotator(TacticalPitch,90,0));CameraBoom->SetUsingAbsoluteRotation(true);CameraBoom->bUsePawnControlRotation=false;CameraBoom->bDoCollisionTest=false;
     BroadcastCamera=CreateDefaultSubobject<UCameraComponent>(TEXT("BroadcastCamera"));BroadcastCamera->SetupAttachment(CameraBoom);
-    ThirdPersonBoom=CreateDefaultSubobject<USpringArmComponent>(TEXT("ThirdPersonCameraBoom"));ThirdPersonBoom->SetupAttachment(RootComponent);ThirdPersonBoom->TargetArmLength=430;ThirdPersonBoom->SocketOffset=FVector(0,55,65);ThirdPersonBoom->SetRelativeRotation(FRotator(-12,0,0));ThirdPersonBoom->bUsePawnControlRotation=false;ThirdPersonBoom->bDoCollisionTest=true;
-    ThirdPersonCamera=CreateDefaultSubobject<UCameraComponent>(TEXT("ThirdPersonCamera"));ThirdPersonCamera->SetupAttachment(ThirdPersonBoom);ThirdPersonCamera->SetActive(false);
+    BroadcastCamera->FieldOfView=TacticalFOV;
 }
-void AAscendPlayerCharacter::SetupPlayerInputComponent(UInputComponent* Input){Super::SetupPlayerInputComponent(Input);Input->BindAxis(TEXT("MoveForward"),this,&AAscendPlayerCharacter::MoveForward);Input->BindAxis(TEXT("MoveRight"),this,&AAscendPlayerCharacter::MoveRight);Input->BindAxis(TEXT("SlowControl"),this,&AAscendPlayerCharacter::SetSlowControl);Input->BindAxis(TEXT("Sprint"),this,&AAscendPlayerCharacter::SetSprint);Input->BindAction(TEXT("TopDownCamera"),IE_Pressed,this,&AAscendPlayerCharacter::UseTopDownCamera);Input->BindAction(TEXT("ThirdPersonCamera"),IE_Pressed,this,&AAscendPlayerCharacter::UseThirdPersonCamera);}
-void AAscendPlayerCharacter::MoveForward(float V){if(Controller&&FMath::Abs(V)>.08f)AddMovementInput(FVector::ForwardVector,V);}
-void AAscendPlayerCharacter::MoveRight(float V){if(Controller&&FMath::Abs(V)>.08f)AddMovementInput(FVector::RightVector,V);}
+void AAscendPlayerCharacter::SetupPlayerInputComponent(UInputComponent* Input){Super::SetupPlayerInputComponent(Input);Input->BindAxis(TEXT("MoveForward"),this,&AAscendPlayerCharacter::MoveForward);Input->BindAxis(TEXT("MoveRight"),this,&AAscendPlayerCharacter::MoveRight);Input->BindAxis(TEXT("SlowControl"),this,&AAscendPlayerCharacter::SetSlowControl);Input->BindAxis(TEXT("Sprint"),this,&AAscendPlayerCharacter::SetSprint);}
+void AAscendPlayerCharacter::MoveForward(float V){if(Controller&&FMath::Abs(V)>.08f)AddMovementInput(FVector::RightVector,V);}
+void AAscendPlayerCharacter::MoveRight(float V){if(Controller&&FMath::Abs(V)>.08f)AddMovementInput(-FVector::ForwardVector,V);}
 void AAscendPlayerCharacter::SetSlowControl(float V){SlowAmount=FMath::Clamp(V,0.f,1.f);UpdateMovementSpeed();}
 void AAscendPlayerCharacter::SetSprint(float V){SprintAmount=FMath::Clamp(V,0.f,1.f);UpdateMovementSpeed();}
 void AAscendPlayerCharacter::UpdateMovementSpeed(){GetCharacterMovement()->MaxWalkSpeed=SlowAmount>.35f?FMath::Lerp(WalkSpeed,SlowSpeed,SlowAmount):FMath::Lerp(WalkSpeed,SprintSpeed,SprintAmount);}
-void AAscendPlayerCharacter::UseTopDownCamera(){BroadcastCamera->SetActive(true);ThirdPersonCamera->SetActive(false);}
-void AAscendPlayerCharacter::UseThirdPersonCamera(){BroadcastCamera->SetActive(false);ThirdPersonCamera->SetActive(true);}
-void AAscendPlayerCharacter::UpdateLocomotionAnimation(){const float Speed=GetVelocity().Size2D();UAnimSequence* Desired=Speed<10.f?IdleAnimation.Get():(Speed<300.f?WalkAnimation.Get():JogAnimation.Get());if(Desired&&Desired!=CurrentLocomotion){CurrentLocomotion=Desired;GetMesh()->PlayAnimation(Desired,true);}}
-void AAscendPlayerCharacter::Tick(float Delta){Super::Tick(Delta);UpdateLocomotionAnimation();if(!GetWorld())return;for(TActorIterator<AAscendBall>It(GetWorld());It;++It){AAscendBall*Ball=*It;if(!Ball->IsDribbled()&&FVector::DistSquared2D(GetActorLocation(),Ball->GetActorLocation())<FMath::Square(145.f)){Ball->BeginDribble(this);break;}}}
+void AAscendPlayerCharacter::UpdateLocomotionAnimation(float Delta)
+{
+    if(!LocomotionBlendSpace)return;
+    if(!bLocomotionStarted){GetMesh()->PlayAnimation(LocomotionBlendSpace,true);bLocomotionStarted=true;}
+    const FVector Velocity=GetVelocity();const float Speed=Velocity.Size2D();
+    const float Direction=Speed>10.f?FMath::RadiansToDegrees(FMath::Atan2(FVector::DotProduct(Velocity,GetActorRightVector()),FVector::DotProduct(Velocity,GetActorForwardVector()))):0.f;
+    SmoothedSpeed=FMath::FInterpTo(SmoothedSpeed,Speed,Delta,8.f);
+    SmoothedDirection+=FMath::FindDeltaAngleDegrees(SmoothedDirection,Direction)*FMath::Clamp(Delta*8.f,0.f,1.f);
+    FVector BlendInput=FVector::ZeroVector;
+    for(int32 Axis=0;Axis<2;++Axis){const FBlendParameter P=LocomotionBlendSpace->GetAxisParameter(Axis);BlendInput[Axis]=FMath::Clamp(P.DisplayName.Contains(TEXT("Speed"))?SmoothedSpeed:SmoothedDirection,P.Min,P.Max);}
+    if(UAnimSingleNodeInstance* Anim=GetMesh()->GetSingleNodeInstance())Anim->SetBlendSpacePosition(BlendInput);
+    const float SprintLean=FMath::GetMappedRangeValueClamped(FVector2D(WalkSpeed,SprintSpeed),FVector2D(3,11),Speed);
+    const float TargetLean=Speed<30.f?0.f:SprintLean;
+    const float Lateral=FVector::DotProduct(GetCharacterMovement()->GetCurrentAcceleration(),GetActorRightVector());
+    ForwardLean=FMath::FInterpTo(ForwardLean,TargetLean,Delta,6.f);SideLean=FMath::FInterpTo(SideLean,FMath::Clamp(Lateral/200.f,-4.f,4.f),Delta,5.f);
+    GetMesh()->SetRelativeRotation(FRotator(-ForwardLean,0,SideLean).Quaternion()*FRotator(0,-90,0).Quaternion());
+}
+void AAscendPlayerCharacter::UpdateTacticalCamera(float Delta)
+{
+    CameraBoom->SetWorldRotation(FRotator(TacticalPitch,90.f,0.f));
+    BroadcastCamera->SetFieldOfView(TacticalFOV);
+    FVector Focus=GetActorLocation();Focus.Z-=55.f;
+    const FVector Velocity=GetVelocity();Focus+=FVector(Velocity.X,Velocity.Y,0).GetClampedToMaxSize(650.f)*0.35f;
+    float Separation=0.f;
+    for(TActorIterator<AAscendBall>It(GetWorld());It;++It){const FVector D=(*It)->GetActorLocation()-GetActorLocation();const float Dist=D.Size2D();if(Dist<2200.f){Focus+=FVector(D.X,D.Y,0).GetClampedToMaxSize(1000.f)*0.32f;Separation=Dist;break;}}
+    if(!bCameraFocusInitialized){SmoothedCameraFocus=Focus;bCameraFocusInitialized=true;}
+    SmoothedCameraFocus=FMath::VInterpTo(SmoothedCameraFocus,Focus,Delta,5.f);CameraBoom->TargetOffset=SmoothedCameraFocus-GetActorLocation();
+    const float Zoom=TacticalDistance+FMath::GetMappedRangeValueClamped(FVector2D(0,1600),FVector2D(0,850),Separation);
+    CameraBoom->TargetArmLength=FMath::FInterpTo(CameraBoom->TargetArmLength,Zoom,Delta,3.f);
+}
+void AAscendPlayerCharacter::Tick(float Delta){Super::Tick(Delta);if(!GetWorld())return;UpdateLocomotionAnimation(Delta);UpdateTacticalCamera(Delta);for(TActorIterator<AAscendBall>It(GetWorld());It;++It){AAscendBall*Ball=*It;if(!Ball->IsDribbled()&&FVector::DistSquared2D(GetActorLocation(),Ball->GetActorLocation())<FMath::Square(120.f)){Ball->BeginDribble(this);break;}}}

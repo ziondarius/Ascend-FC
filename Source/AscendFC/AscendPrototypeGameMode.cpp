@@ -11,7 +11,7 @@ void AAscendPrototypeGameMode::StartPlay()
     Super::StartPlay();
     if(!GetWorld())return;
     GetWorld()->SpawnActor<AAscendFootballPitch>(AAscendFootballPitch::StaticClass(),FVector::ZeroVector,FRotator::ZeroRotator);
-    GetWorld()->SpawnActor<AAscendBall>(AAscendBall::StaticClass(),FVector(260,0,25),FRotator::ZeroRotator);
+    GetWorld()->SpawnActor<AAscendBall>(AAscendBall::StaticClass(),FVector(260,0,13),FRotator::ZeroRotator);
     if(APlayerController* PC=GetWorld()->GetFirstPlayerController())
     {
         if(!PC->GetPawn())
