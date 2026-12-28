@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ascend FC — Controller Layout</title>
+<style>
+:root{--ink:#17232b;--muted:#687780;--line:#dce3e7;--bg:#f3f6f7;--blue:#275ee8;--soft:#eef3ff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+main{max-width:1120px;margin:auto;padding:38px 22px 60px}header{display:flex;justify-content:space-between;align-items:end;gap:18px;margin-bottom:22px}
+.eyebrow{font-size:12px;text-transform:uppercase;letter-spacing:.13em;font-weight:750;color:var(--blue)}h1{font-size:clamp(30px,5vw,46px);letter-spacing:-.045em;line-height:1.05;margin:6px 0}.intro{margin:8px 0 0;color:var(--muted)}
+button,select,input{font:inherit}button{cursor:pointer;border:1px solid var(--line);background:white;border-radius:9px;padding:9px 12px;font-weight:650;color:var(--ink)}button:hover{border-color:var(--blue);color:var(--blue)}
+.grid{display:grid;grid-template-columns:minmax(300px,.85fr) minmax(420px,1.4fr);gap:18px;align-items:start}.card{background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:0 8px 26px #1c2b3909}.visual{padding:20px;position:sticky;top:18px}.card h2{font-size:17px;margin:0}.hint{font-size:13px;color:var(--muted);margin:4px 0 14px}
+svg{width:100%;height:auto;display:block}.bodyshape{fill:#252f36;stroke:#11191e;stroke-width:4}.grip{fill:#252f36;stroke:#11191e;stroke-width:4}.surface{fill:#303c44;stroke:#53616a;stroke-width:2}.ring{fill:#151e24;stroke:#73818a;stroke-width:5}.button-shape{fill:#182229;stroke:#73818a;stroke-width:2}.dpad{fill:#172128;stroke:#74818a;stroke-width:2}.blank-note{text-anchor:middle;fill:#cbd4d9;font-size:12px;letter-spacing:.04em}
+.editor{padding:18px}.group{border-top:1px solid var(--line);padding:15px 0 5px}.group:first-of-type{margin-top:10px}.group-title{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:800;margin:0 0 8px}.control{display:grid;grid-template-columns:92px minmax(0,1fr);gap:12px;padding:10px 0;border-top:1px solid #edf0f2}.control-name{font-size:14px;font-weight:750;padding-top:8px}.function-list{display:grid;gap:7px}.function-row{display:grid;grid-template-columns:minmax(100px,.72fr) minmax(130px,1.4fr) 34px;gap:7px}.function-row select,.function-row input{min-width:0;width:100%;border:1px solid var(--line);border-radius:8px;padding:8px 9px;background:#fff;color:var(--ink)}.function-row input::placeholder{color:#9aa5ab}.remove{padding:4px;color:#7b858b;font-size:17px;line-height:1}.add{margin-top:2px;padding:6px 9px;font-size:12px;color:var(--blue);border-color:#d9e3ff;background:#f8faff;justify-self:start}.empty{color:#89959c;font-size:12px;padding:4px 0}.status{font-size:12px;color:var(--muted);margin:12px 0 0}.toolbar{display:flex;gap:8px;align-items:center}.reset{font-size:13px}.foot{color:var(--muted);font-size:12px;margin:16px 2px}
+@media(max-width:800px){main{padding:24px 14px}.grid{grid-template-columns:1fr}.visual{position:static}.visual svg{max-width:500px;margin:auto}.control{grid-template-columns:78px minmax(0,1fr)}.function-row{grid-template-columns:minmax(92px,.8fr) minmax(110px,1.2fr) 32px}}
+</style>
+</head>
+<body>
+<main>
+<header><div><div class="eyebrow">Ascend FC · Controller setup</div><h1>Game Controller Layout</h1><p class="intro">Blank mapping sheet. Add a function and choose when it applies for each input.</p></div><div class="toolbar"><button class="reset" id="reset">Clear all mappings</button></div></header>
+<div class="grid">
+<section class="card visual"><h2>Controller</h2><p class="hint">Unassigned physical layout</p>
+<svg viewBox="0 0 520 380" role="img" aria-label="Blank game controller silhouette">
+ <path class="bodyshape" d="M98 106Q106 72 148 69L372 69Q414 72 422 106L474 271Q488 316 457 331Q430 344 407 316L358 259Q344 244 324 244H196Q176 244 162 259L113 316Q90 344 63 331Q32 316 46 271Z"/>
+ <path class="surface" d="M155 91Q260 79 365 91L379 205Q260 193 141 205Z"/>
+ <circle class="ring" cx="169" cy="174" r="31"/><circle class="ring" cx="351" cy="205" r="31"/>
+ <path class="dpad" d="M81 166h18v-18h20v18h18v20h-18v18H99v-18H81z"/>
+ <circle class="button-shape" cx="394" cy="143" r="14"/><circle class="button-shape" cx="418" cy="167" r="14"/><circle class="button-shape" cx="370" cy="167" r="14"/><circle class="button-shape" cx="394" cy="191" r="14"/>
+ <rect class="button-shape" x="228" y="119" width="24" height="11" rx="5"/><rect class="button-shape" x="268" y="119" width="24" height="11" rx="5"/><circle class="button-shape" cx="260" cy="151" r="10"/>
+ <path d="M113 77Q128 58 166 58M354 58Q392 58 407 77" fill="none" stroke="#11191e" stroke-width="9" stroke-linecap="round"/>
+ <text class="blank-note" x="260" y="350">NO FUNCTIONS ASSIGNED</text>
+</svg></section>
+<section class="card editor"><h2>Input mappings</h2><p class="hint">Use “Add function” to add another action for a condition such as Offense, Defense, or a modifier.</p><div id="groups"></div><p class="status" id="status">Edits save automatically in this browser.</p></section>
+</div>
+<p class="foot">Functions are intentionally blank. Stick clicks are not included.</p>
+</main>
+<script>
+const types=[
+ {name:'Sticks',controls:['Left Stick','Right Stick']},
+ {name:'Triggers',controls:['LT','RT']},
+ {name:'Bumpers',controls:['LB','RB']},
+ {name:'Face buttons',controls:['A','B','X','Y']},
+ {name:'Directional pad',controls:['D-pad Up','D-pad Down','D-pad Left','D-pad Right']},
+ {name:'System buttons',controls:['View / Back','Menu / Start']}
+];
+const conditions=['Always','Offense','Defense','In Air','Mod 1','Mod 2','Mod 1 & 2'];
+const storeKey='ascendfc-controller-mappings-v2';
+let mappings=JSON.parse(localStorage.getItem(storeKey)||'{}');
+const groups=document.getElementById('groups'),status=document.getElementById('status');
+function save(){localStorage.setItem(storeKey,JSON.stringify(mappings));status.textContent='Saved just now.'}
+function render(){groups.replaceChildren();types.forEach(type=>{const section=document.createElement('section');section.className='group';const heading=document.createElement('h3');heading.className='group-title';heading.textContent=type.name;section.append(heading);
+type.controls.forEach(control=>{const key=control; if(!Array.isArray(mappings[key]))mappings[key]=[];const wrap=document.createElement('div');wrap.className='control';const label=document.createElement('div');label.className='control-name';label.textContent=control;const list=document.createElement('div');list.className='function-list';
+if(mappings[key].length===0){const empty=document.createElement('div');empty.className='empty';empty.textContent='No function assigned';list.append(empty)}
+mappings[key].forEach((fn,index)=>{const row=document.createElement('div');row.className='function-row';const select=document.createElement('select');select.setAttribute('aria-label',control+' condition');conditions.forEach(condition=>{const option=document.createElement('option');option.textContent=condition;option.value=condition;select.append(option)});select.value=fn.condition||'Always';select.addEventListener('change',()=>{fn.condition=select.value;save()});const input=document.createElement('input');input.type='text';input.placeholder='Function';input.value=fn.action||'';input.setAttribute('aria-label',control+' function');input.addEventListener('input',()=>{fn.action=input.value;save()});const del=document.createElement('button');del.type='button';del.className='remove';del.title='Remove function';del.setAttribute('aria-label','Remove '+control+' function');del.textContent='×';del.addEventListener('click',()=>{mappings[key].splice(index,1);save();render()});row.append(select,input,del);list.append(row)});
+const add=document.createElement('button');add.type='button';add.className='add';add.textContent=mappings[key].length?'＋ Add function':'＋ Assign function';add.addEventListener('click',()=>{mappings[key].push({condition:'Always',action:''});save();render();list.querySelector('input:last-of-type')?.focus()});list.append(add);wrap.append(label,list);section.append(wrap)});groups.append(section)})}
+document.getElementById('reset').addEventListener('click',()=>{if(!confirm('Clear every controller mapping saved in this browser?'))return;mappings={};save();render()});render();
+</script>
+</body>
+</html>
