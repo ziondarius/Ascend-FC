@@ -1,4 +1,5 @@
 #include "AscendBall.h"
+#include "AscendPlayerCharacter.h"
 #include "Components/SphereComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -160,95 +161,198 @@ void AAscendBall::BeginPlay()
     Collision->SetMassOverrideInKg(NAME_None,0.43f,true);
 }
 
+FVector AAscendBall::GetBallVelocity() const
+{
+    return IsDribbled()?ControlledVelocity:Collision->GetPhysicsLinearVelocity();
+}
+
 void AAscendBall::BeginDribble(ACharacter* Player)
 {
-    if(!Player||DribblingPlayer.IsValid())return;
-    DribblingPlayer=Player;TimeSinceTouch=0.35f;TouchCooldown=0;
-    bHavePreviousFeet=false;bPreferLeft=false;
-    Collision->SetCollisionResponseToChannel(ECC_Pawn,ECR_Ignore);
+    if(!Player||!CanBeDribbled())return;
+    ControlledVelocity=Collision->GetPhysicsLinearVelocity();
+    ControlledVelocity.Z=0.f;
+    FrontLead=FVector::DotProduct(Flat(GetActorLocation()-Player->GetActorLocation()),Player->GetActorForwardVector().GetSafeNormal2D());
+    SideOffset=FVector::DotProduct(Flat(GetActorLocation()-Player->GetActorLocation()),Player->GetActorRightVector());
+    DribblingPlayer=Player;
+    Collision->SetSimulatePhysics(false);
+    Collision->SetCollisionResponseToChannel(ECC_Pawn,ECR_Overlap);
+    Collision->SetGenerateOverlapEvents(true);
     AddTickPrerequisiteComponent(Player->GetMesh());
+    if(!Collision->OnComponentHit.IsAlreadyBound(this,&AAscendBall::HandleBallHit))
+        Collision->OnComponentHit.AddDynamic(this,&AAscendBall::HandleBallHit);
+    if(!Collision->OnComponentBeginOverlap.IsAlreadyBound(this,&AAscendBall::HandlePlayerOverlap))
+        Collision->OnComponentBeginOverlap.AddDynamic(this,&AAscendBall::HandlePlayerOverlap);
 }
 
 void AAscendBall::EndDribble()
 {
     if(ACharacter* Player=DribblingPlayer.Get())RemoveTickPrerequisiteComponent(Player->GetMesh());
     DribblingPlayer.Reset();
-    Collision->SetCollisionResponseToChannel(ECC_Pawn,ECR_Block);
-    bHavePreviousFeet=false;
+    RecaptureCooldown=0.65f;
+    Collision->SetSimulatePhysics(true);
+    Collision->SetPhysicsLinearVelocity(ControlledVelocity.GetClampedToMaxSize(1200.f));
+    Collision->SetPhysicsAngularVelocityInRadians(FVector::CrossProduct(FVector::UpVector,Flat(ControlledVelocity))/BallRadius);
+    // Allow the released ball to clear the player's capsule.
+    Collision->SetCollisionResponseToChannel(ECC_Pawn,ECR_Overlap);
+}
+
+void AAscendBall::KickAway(FVector VelocityChange)
+{
+    if(IsDribbled())EndDribble();
+    Collision->AddImpulse(VelocityChange,NAME_None,true);
+}
+
+void AAscendBall::HandlePlayerOverlap(UPrimitiveComponent*,AActor* OtherActor,UPrimitiveComponent*,int32,bool,const FHitResult&)
+{
+    if(IsDribbled()&&OtherActor!=DribblingPlayer.Get()&&Cast<ACharacter>(OtherActor))EndDribble();
+}
+
+void AAscendBall::HandleBallHit(UPrimitiveComponent*,AActor* OtherActor,UPrimitiveComponent*,FVector NormalImpulse,const FHitResult& Hit)
+{
+    if(!IsDribbled()||OtherActor==DribblingPlayer.Get())return;
+    // Ground contact is part of ordinary rolling. A strong sideways impact
+    // can knock the ball free.
+    if(FMath::Abs(Hit.ImpactNormal.Z)<0.65f&&NormalImpulse.Size()>90.f)EndDribble();
 }
 
 void AAscendBall::UpdateRollingSpin(float DeltaSeconds)
 {
     const FVector Velocity=Collision->GetPhysicsLinearVelocity();
-    // Match rolling speed near the ground without imposing spin on an airborne ball.
     FHitResult Ground;
     FCollisionQueryParams Params(SCENE_QUERY_STAT(BallGround),false,this);
     if(DribblingPlayer.IsValid())Params.AddIgnoredActor(DribblingPlayer.Get());
     if(FMath::Abs(Velocity.Z)<100.f&&GetWorld()->LineTraceSingleByChannel(Ground,GetActorLocation(),
         GetActorLocation()-FVector(0,0,BallRadius+3.f),ECC_Visibility,Params))
     {
-        const FVector Target=FVector::CrossProduct(Ground.ImpactNormal,Flat(Velocity))/BallRadius;
+        const FVector RollingVelocity=Flat(Velocity);
+        const float Resistance=FMath::Min(120.f,RollingVelocity.Size()/FMath::Max(DeltaSeconds,0.001f));
+        Collision->AddForce(-RollingVelocity.GetSafeNormal()*Resistance,NAME_None,true);
+        const FVector Target=FVector::CrossProduct(Ground.ImpactNormal,RollingVelocity)/BallRadius;
         const FVector Current=Collision->GetPhysicsAngularVelocityInRadians();
-        const FVector Change=(Target-Current)*FMath::Clamp(DeltaSeconds*8.f,0.f,1.f);
-        Collision->SetPhysicsAngularVelocityInRadians(Current+Change);
+        Collision->SetPhysicsAngularVelocityInRadians(Current+(Target-Current)*FMath::Clamp(DeltaSeconds*8.f,0.f,1.f));
     }
 }
 
 void AAscendBall::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
-    UpdateRollingSpin(DeltaSeconds);
-    ACharacter* Player=DribblingPlayer.Get();
-    if(!Player)return;
-    TimeSinceTouch+=DeltaSeconds;TouchCooldown=FMath::Max(0.f,TouchCooldown-DeltaSeconds);
-    const FVector BallPos=GetActorLocation(),PlayerPos=Player->GetActorLocation();
-    const FVector Offset=Flat(BallPos-PlayerPos);
-    const FVector Velocity=Flat(Player->GetVelocity());
-    const float Speed=Velocity.Size();
-    const FVector Facing=Player->GetActorForwardVector().GetSafeNormal2D();
-    const FVector Input=Player->GetLastMovementInputVector().GetSafeNormal2D();
-    FVector Heading=(Facing*0.35f+Velocity.GetSafeNormal()*0.40f+Input*0.25f).GetSafeNormal();
-    if(Heading.IsNearlyZero())Heading=Facing;
-    if(Offset.Size()>245.f||FVector::DotProduct(Offset,Heading)<-115.f||
-       BallPos.Z<PlayerPos.Z-150.f||BallPos.Z>PlayerPos.Z+35.f||TimeSinceTouch>1.6f)
-    { EndDribble();return; }
+    RecaptureCooldown=FMath::Max(0.f,RecaptureCooldown-DeltaSeconds);
+    AAscendPlayerCharacter* Player=Cast<AAscendPlayerCharacter>(DribblingPlayer.Get());
+    if(!Player)
+    {
+        if(RecaptureCooldown<=0.f)Collision->SetCollisionResponseToChannel(ECC_Pawn,ECR_Block);
+        UpdateRollingSpin(DeltaSeconds);
+        return;
+    }
 
     USkeletalMeshComponent* Mesh=Player->GetMesh();
     if(!Mesh)return;
-    const FVector Left=Mesh->GetSocketLocation(TEXT("ball_l")),Right=Mesh->GetSocketLocation(TEXT("ball_r"));
-    const FVector BallVelocity=Flat(Collision->GetPhysicsLinearVelocity());
-    const FVector PredictedBall=BallPos+BallVelocity*0.025f;
-    const float LeftDist=FVector::DistSquared(PredictedBall,bHavePreviousFeet?FMath::ClosestPointOnSegment(PredictedBall,PreviousLeftFoot,Left):Left);
-    const float RightDist=FVector::DistSquared(PredictedBall,bHavePreviousFeet?FMath::ClosestPointOnSegment(PredictedBall,PreviousRightFoot,Right):Right);
-    PreviousLeftFoot=Left;PreviousRightFoot=Right;bHavePreviousFeet=true;
-
-    // Guide lateral velocity gently between contacts. Longitudinal motion is
-    // corrected only outside a comfortable distance, preserving the forward knock.
-    const float Ahead=FVector::DotProduct(Offset,Heading);
-    const FVector SideError=Offset-Heading*Ahead;
-    const float Lead=48.f+Speed*0.075f;
-    FVector DesiredVelocity=Velocity+Heading*FMath::Clamp((Lead-Ahead)*3.f,-180.f,220.f);
-    DesiredVelocity-=SideError*4.f;
-    FVector Accel=(DesiredVelocity-BallVelocity)*5.f;
-    const float Control=1.f-FMath::Clamp((Offset.Size()-120.f)/125.f,0.f,1.f);
-    Accel=Accel.GetClampedToMaxSize(1800.f)*Control;
-    if(FMath::Abs(BallPos.Z-PlayerPos.Z+85.f)<35.f)
-        Collision->AddForce(Accel,NAME_None,true);
-
-    const float Interval=FMath::Lerp(0.42f,0.16f,FMath::Clamp(Speed/650.f,0.f,1.f));
-    const bool bLeftContact=LeftDist<FMath::Square(25.f),bRightContact=RightDist<FMath::Square(25.f);
-    const bool bContact=bPreferLeft?bLeftContact:bRightContact;
-    const bool bOtherContact=bPreferLeft?bRightContact:bLeftContact;
-    const bool bReachable=Ahead>0&&Ahead<110.f&&SideError.Size()<55.f&&FMath::Abs(BallPos.Z-PlayerPos.Z+85.f)<35.f;
-    const bool bTouch=TouchCooldown<=0&&((bContact||bOtherContact)&&TimeSinceTouch>=Interval*0.65f ||
-        (TimeSinceTouch>=Interval*1.5f&&bReachable));
-    if(bTouch&&Speed>25.f)
+    const FVector Previous=GetActorLocation();
+    const FVector PlayerPos=Player->GetActorLocation();
+    const FVector Facing=Player->GetActorForwardVector().GetSafeNormal2D();
+    const FVector Right=FVector::CrossProduct(FVector::UpVector,Facing);
+    const FVector LeftToe=Mesh->GetSocketLocation(TEXT("ball_l"));
+    const FVector RightToe=Mesh->GetSocketLocation(TEXT("ball_r"));
+    const float LeftLead=FVector::DotProduct(Flat(LeftToe-PlayerPos),Facing);
+    const float RightLead=FVector::DotProduct(Flat(RightToe-PlayerPos),Facing);
+    const float ToeLead=FMath::Max(LeftLead,RightLead);
+    const FVector LeadingToe=LeftLead>=RightLead?LeftToe:RightToe;
+    const float Speed=Player->GetVelocity().Size2D();
+    const FAscendDribbleTurn& Turn=Player->GetDribbleTurn();
+    const float MinimumLead=FMath::Max(24.f,ToeLead+BallRadius+2.f);
+    float Pull=0.f;
+    FVector Target;
+    if(Turn.Phase==EAscendTurnPhase::Sweeping)
     {
-        FVector TargetVelocity=Velocity+Heading*(55.f+Speed*0.12f);
-        TargetVelocity+=Heading*FMath::Clamp((Lead-Ahead)*2.f,-120.f,160.f)-SideError*2.f;
-        FVector Change=(TargetVelocity-BallVelocity).GetClampedToMaxSize(500.f);
-        Collision->AddImpulse(Change,NAME_None,true);
-        TimeSinceTouch=0;TouchCooldown=Interval*0.65f;
-        bPreferLeft=bContact?!bPreferLeft:(bOtherContact?bPreferLeft:!bPreferLeft);
+        // Lead the body through ordinary turns.
+        const float Angle=FMath::Lerp(Turn.BallStartAngle,Turn.Angle,Turn.Progress);
+        const FVector ArcDirection=FQuat(FVector::UpVector,Angle).RotateVector(Turn.StartFacing);
+        const float Degrees=FMath::Abs(FMath::RadiansToDegrees(Turn.Angle));
+        const float SweepWidth=FMath::Lerp(1.f,4.f,FMath::SmoothStep(25.f,75.f,Degrees));
+        const float ArcRadius=FMath::Lerp(Turn.BallStartRadius,40.f+Speed*0.045f,Turn.Progress)
+            +SweepWidth*FMath::Sin(PI*Turn.Progress);
+        const FVector SweepOffset=ArcDirection*ArcRadius;
+
+        // Pull the ball toward the turning foot first. Keep it close to the
+        // front of the body through the pivot, then release into the new stride.
+        Pull=FMath::SmoothStep(0.f,0.25f,Turn.Progress)*(1.f-FMath::SmoothStep(0.64f,1.f,Turn.Progress));
+        const float Release=FMath::SmoothStep(0.64f,1.f,Turn.Progress);
+        const float Sign=Turn.Angle>=0.f?1.f:-1.f;
+        const float RelativeAngle=FMath::Lerp(Turn.BallStartAngle,Sign*FMath::DegreesToRadians(38.f),
+            FMath::SmoothStep(0.f,0.25f,Turn.Progress))*(1.f-Release);
+        const FVector PullDirection=FQuat(FVector::UpVector,RelativeAngle).RotateVector(Facing);
+        const float PullRadius=FMath::Lerp(Turn.BallStartRadius,FMath::Max(24.f,Turn.BallStartRadius-28.f),
+            FMath::SmoothStep(0.f,0.25f,Turn.Progress));
+        const float SharpRadius=FMath::Lerp(PullRadius,40.f+Speed*0.045f,Release);
+        Target=PlayerPos+FMath::Lerp(SweepOffset,PullDirection*SharpRadius,Turn.Sharpness);
+        FrontLead=FVector::DotProduct(Flat(Target-PlayerPos),Facing);
+        SideOffset=FVector::DotProduct(Flat(Target-PlayerPos),Right);
+    }
+    else
+    {
+        const bool bWaiting=Turn.Phase==EAscendTurnPhase::WaitingForTouch;
+        const float DesiredLead=bWaiting?MinimumLead:FMath::Max(MinimumLead,40.f+Speed*0.045f);
+        const float DesiredSide=FMath::Clamp(static_cast<float>(FVector::DotProduct(Flat(LeadingToe-PlayerPos),Right)),-16.f,16.f)
+            *(bWaiting?1.f:0.55f);
+        FrontLead=FMath::FInterpTo(FrontLead,DesiredLead,DeltaSeconds,bWaiting?22.f:9.f);
+        SideOffset=FMath::FInterpTo(SideOffset,DesiredSide,DeltaSeconds,bWaiting?22.f:8.f);
+        Target=PlayerPos+Facing*FrontLead+Right*SideOffset;
+    }
+    // During a pull, the ball can sit beside the foot while its center stays
+    // ahead of both toes. Use lateral and vertical separation for clearance.
+    const float Lead=FVector::DotProduct(Flat(Target-PlayerPos),Facing);
+    float SafeLead=MinimumLead;
+    if(Turn.Phase==EAscendTurnPhase::Sweeping&&Turn.Sharpness*Pull>0.f)
+    {
+        auto FootClearance=[&](const FVector& Toe)
+        {
+            const FVector FromToe=Target-Toe;
+            const float Side=FVector::DotProduct(FromToe,Right);
+            const float Height=Previous.Z-Toe.Z;
+            const float Clearance=FMath::Sqrt(FMath::Max(0.f,FMath::Square(BallRadius+2.f)-Side*Side-Height*Height));
+            return static_cast<float>(FVector::DotProduct(Flat(Toe-PlayerPos),Facing))+FMath::Max(2.f,Clearance);
+        };
+        const float PullLead=FMath::Max(24.f,FMath::Max(FootClearance(LeftToe),FootClearance(RightToe)));
+        SafeLead=FMath::Lerp(MinimumLead,PullLead,Turn.Sharpness*Pull);
+    }
+    Target+=Facing*FMath::Max(0.f,SafeLead-Lead);
+
+    FHitResult Ground;
+    FCollisionQueryParams Params(SCENE_QUERY_STAT(ControlledBallGround),false,this);
+    Params.AddIgnoredActor(Player);
+    const FVector TraceStart(Target.X,Target.Y,PlayerPos.Z+40.f);
+    const FVector TraceEnd(Target.X,Target.Y,PlayerPos.Z-200.f);
+    if(!GetWorld()->LineTraceSingleByChannel(Ground,TraceStart,TraceEnd,ECC_Visibility,Params))
+    {
+        EndDribble();
+        return;
+    }
+    Target.Z=Ground.ImpactPoint.Z+BallRadius+1.f;
+    FHitResult Hit;
+    Collision->SetWorldLocation(Target,true,&Hit,ETeleportType::None);
+    if(!IsDribbled())return;
+    const FVector Displacement=GetActorLocation()-Previous;
+    ControlledVelocity=Displacement/FMath::Max(DeltaSeconds,0.001f);
+    const FVector Rolling=Flat(Displacement);
+    if(!Rolling.IsNearlyZero())
+    {
+        const FVector Axis=FVector::CrossProduct(Ground.ImpactNormal,Rolling).GetSafeNormal();
+        Collision->SetWorldRotation(FQuat(Axis,Rolling.Size()/BallRadius)*Collision->GetComponentQuat());
+    }
+    if(Hit.bBlockingHit)
+    {
+        EndDribble();
+        return;
+    }
+    if(Turn.Phase==EAscendTurnPhase::WaitingForTouch)
+    {
+        const FVector BallPos=GetActorLocation();
+        auto Touches=[&](const FVector& Toe)
+        {
+            const FVector ToBall=BallPos-Toe;
+            return ToBall.SizeSquared()<FMath::Square(BallRadius+12.f)&&
+                FVector::DotProduct(Flat(ToBall),Facing)>BallRadius-3.f;
+        };
+        if(Touches(LeftToe)||Touches(RightToe))Player->StartBallSweep(BallPos);
     }
 }

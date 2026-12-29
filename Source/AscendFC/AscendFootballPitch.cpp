@@ -1,4 +1,5 @@
 #include "AscendFootballPitch.h"
+#include "AscendBall.h"
 #include "Components/BoxComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -24,6 +25,8 @@ AAscendFootballPitch::AAscendFootballPitch()
     NegativeGoalZone->OnComponentBeginOverlap.AddDynamic(this,&AAscendFootballPitch::HandleNegativeGoal);
     PositiveGoalZone->OnComponentBeginOverlap.AddDynamic(this,&AAscendFootballPitch::HandlePositiveGoal);
     OutOfBoundsZone->OnComponentBeginOverlap.AddDynamic(this,&AAscendFootballPitch::HandleOut);
+    OtherOutOfBoundsZone=MakeZone(TEXT("OtherOutOfBoundsZone"));
+    OtherOutOfBoundsZone->OnComponentBeginOverlap.AddDynamic(this,&AAscendFootballPitch::HandleOut);
     BoundaryAndGoalCollision->OnComponentHit.AddDynamic(this,&AAscendFootballPitch::HandleBoundaryHit);
     PrimaryActorTick.bCanEverTick=false;
 }
@@ -59,9 +62,12 @@ void AAscendFootballPitch::BuildPitch()
     PositiveGoalZone->SetRelativeLocation(FVector(X+GoalDepth/2,0,120)); PositiveGoalZone->SetBoxExtent(FVector(GoalDepth/2,GoalHalf-15,115));
     OutOfBoundsZone->SetRelativeLocation(FVector(0,Y+120,100));OutOfBoundsZone->SetBoxExtent(FVector(X,100,220));
     OutOfBoundsZone->SetCollisionResponseToChannel(ECC_Pawn,ECR_Ignore);
+    OtherOutOfBoundsZone->SetRelativeLocation(FVector(0,-Y-120,100));
+    OtherOutOfBoundsZone->SetBoxExtent(FVector(X,100,220));
+    OtherOutOfBoundsZone->SetCollisionResponseToChannel(ECC_Pawn,ECR_Ignore);
 }
-void AAscendFootballPitch::HandleGoal(AActor* A,EAscendGoalEnd E){if(A&&(A->ActorHasTag(TEXT("Ball"))||A->FindComponentByClass<UPrimitiveComponent>()&&A->FindComponentByClass<UPrimitiveComponent>()->IsSimulatingPhysics()))OnGoalScored.Broadcast(A,E);}
+void AAscendFootballPitch::HandleGoal(AActor* A,EAscendGoalEnd E){if(A&&(A->ActorHasTag(TEXT("Ball"))||A->FindComponentByClass<UPrimitiveComponent>()&&A->FindComponentByClass<UPrimitiveComponent>()->IsSimulatingPhysics())){if(AAscendBall* Ball=Cast<AAscendBall>(A))if(Ball->IsDribbled())Ball->EndDribble();OnGoalScored.Broadcast(A,E);}}
 void AAscendFootballPitch::HandleNegativeGoal(UPrimitiveComponent*,AActor*A,UPrimitiveComponent*,int32,bool,const FHitResult&){HandleGoal(A,EAscendGoalEnd::NegativeX);}
 void AAscendFootballPitch::HandlePositiveGoal(UPrimitiveComponent*,AActor*A,UPrimitiveComponent*,int32,bool,const FHitResult&){HandleGoal(A,EAscendGoalEnd::PositiveX);}
-void AAscendFootballPitch::HandleOut(UPrimitiveComponent*,AActor*A,UPrimitiveComponent*,int32,bool,const FHitResult&){if(A&&A->ActorHasTag(TEXT("Ball")))OnOutOfBounds.Broadcast(A);}
-void AAscendFootballPitch::HandleBoundaryHit(UPrimitiveComponent*,AActor*A,UPrimitiveComponent*,FVector,const FHitResult&){if(A&&A->ActorHasTag(TEXT("Ball")))OnOutOfBounds.Broadcast(A);}
+void AAscendFootballPitch::HandleOut(UPrimitiveComponent*,AActor*A,UPrimitiveComponent*,int32,bool,const FHitResult&){if(A&&A->ActorHasTag(TEXT("Ball"))){if(AAscendBall* Ball=Cast<AAscendBall>(A))if(Ball->IsDribbled())Ball->EndDribble();OnOutOfBounds.Broadcast(A);}}
+void AAscendFootballPitch::HandleBoundaryHit(UPrimitiveComponent*,AActor*A,UPrimitiveComponent*,FVector,const FHitResult&){if(A&&A->ActorHasTag(TEXT("Ball"))){if(AAscendBall* Ball=Cast<AAscendBall>(A))if(Ball->IsDribbled())Ball->EndDribble();OnOutOfBounds.Broadcast(A);}}

@@ -3,35 +3,56 @@
 #include "GameFramework/Character.h"
 #include "AscendPlayerCharacter.generated.h"
 
+enum class EAscendTurnPhase : uint8 { None, WaitingForTouch, Sweeping };
+
+struct FAscendDribbleTurn
+{
+    EAscendTurnPhase Phase=EAscendTurnPhase::None;
+    FVector StartFacing=FVector::ForwardVector;
+    FVector Goal=FVector::ForwardVector;
+    float Angle=0.f, TargetAngle=0.f, Progress=0.f, BodyProgress=0.f;
+    float Elapsed=0.f, Duration=0.2f, Sharpness=0.f, LastBodyAngle=0.f;
+    float BallStartAngle=0.f, BallStartRadius=0.f;
+    FVector EntryVelocity=FVector::ZeroVector, PivotOffset=FVector::ZeroVector;
+};
+
 UCLASS()
 class ASCENDFC_API AAscendPlayerCharacter : public ACharacter
 {
     GENERATED_BODY()
 public:
     AAscendPlayerCharacter();
-    virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
+    virtual void SetupPlayerInputComponent(UInputComponent* Input) override;
     virtual void Tick(float DeltaSeconds) override;
+    class AAscendBall* GetDribbledBall() const;
+    const FAscendDribbleTurn& GetDribbleTurn() const { return Turn; }
+    void StartBallSweep(FVector BallPosition);
+    float GetLowPose() const { return LowPose; }
+    float GetSprintPose() const { return SprintPose; }
+    FVector GetDribbleHeading() const;
 protected:
+    TWeakObjectPtr<class AAscendBall> ControlledBall;
     void MoveForward(float Value);
     void MoveRight(float Value);
     void SetSlowControl(float Value);
     void SetSprint(float Value);
     void UpdateMovementSpeed();
-    void UpdateLocomotionAnimation(float DeltaSeconds);
-    void UpdateTacticalCamera(float DeltaSeconds);
+    FVector GetMovementIntent() const;
+    void UpdateDribbleTurn(float Delta);
+    void UpdateLocomotionAnimation(float Delta);
+    void UpdateTacticalCamera(float Delta);
     UPROPERTY(EditDefaultsOnly, Category="Football|Animation") TObjectPtr<class UBlendSpace> LocomotionBlendSpace;
     UPROPERTY(VisibleAnywhere) TObjectPtr<class USpringArmComponent> CameraBoom;
     UPROPERTY(VisibleAnywhere) TObjectPtr<class UCameraComponent> BroadcastCamera;
-    UPROPERTY(EditAnywhere, Category="Football|Camera") float TacticalDistance=3900.f;
+    UPROPERTY(EditAnywhere, Category="Football|Camera") float TacticalDistance=2500.f;
     UPROPERTY(EditAnywhere, Category="Football|Camera") float TacticalPitch=-55.f;
-    UPROPERTY(EditAnywhere, Category="Football|Camera") float TacticalFOV=58.f;
+    UPROPERTY(EditAnywhere, Category="Football|Camera") float TacticalFOV=52.f;
+    UPROPERTY(EditAnywhere, Category="Football|Movement") float RunSpeed=420.f;
+    UPROPERTY(EditAnywhere, Category="Football|Movement") float SprintSpeed=650.f;
+    UPROPERTY(EditAnywhere, Category="Football|Movement") float SlowSpeed=220.f;
+    FAscendDribbleTurn Turn;
+    float ForwardInput=0.f, RightInput=0.f, SlowAmount=0.f, SprintAmount=0.f;
+    float LowPose=0.f, SprintPose=0.f, SmoothedSpeed=0.f, SmoothedDirection=0.f;
+    bool bLocomotionStarted=false, bCameraFocusInitialized=false;
     FVector SmoothedCameraFocus=FVector::ZeroVector;
-    bool bCameraFocusInitialized=false;
-    bool bLocomotionStarted=false;
-    float SmoothedSpeed=0.f, SmoothedDirection=0.f, ForwardLean=0.f, SideLean=0.f;
-    FVector PreviousVelocity=FVector::ZeroVector;
-    UPROPERTY(EditAnywhere, Category="Football|Movement") float WalkSpeed=420.0f;
-    UPROPERTY(EditAnywhere, Category="Football|Movement") float SprintSpeed=650.0f;
-    UPROPERTY(EditAnywhere, Category="Football|Movement") float SlowSpeed=220.0f;
-    float SlowAmount=0, SprintAmount=0;
 };

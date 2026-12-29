@@ -1,0 +1,282 @@
+{
+  "Left Stick": [
+    {
+      "situation": "Any",
+      "modifier": "No Mod",
+      "action": "Motion",
+      "keys": ["W", "A", "S", "D"]
+    }
+  ],
+  "Right Stick": [
+    {
+      "situation": "Any",
+      "modifier": "No Mod",
+      "action": "Hesitation"
+    },
+    {
+      "situation": "Any",
+      "modifier": "Mod 1",
+      "action": "Elastico, Nutmeg, Cryuff"
+    },
+    {
+      "situation": "Any",
+      "modifier": "Mod 2",
+      "action": "Stepover, Nutmeg, Cryuff"
+    },
+    {
+      "situation": "Any",
+      "modifier": "Mod 1 & 2",
+      "action": "Roulette, Pull-Push, Sombrero Flick"
+    }
+  ],
+  "LT": [
+    {
+      "situation": "Any",
+      "modifier": "No Mod",
+      "action": "Slow",
+      "keys": ["C"]
+    }
+  ],
+  "RT": [
+    {
+      "situation": "Any",
+      "modifier": "No Mod",
+      "action": "Speed",
+      "keys": ["LeftShift"]
+    }
+  ],
+  "LB": [
+    {
+      "situation": "Any",
+      "modifier": "Definition",
+      "action": "Mod 1"
+    }
+  ],
+  "RB": [
+    {
+      "situation": "Any",
+      "modifier": "Definition",
+      "action": "Mod 2"
+    }
+  ],
+  "A": [
+    {
+      "situation": "Offense",
+      "modifier": "No Mod",
+      "action": "Loft Up"
+    },
+    {
+      "situation": "Ball in Air",
+      "modifier": "No Mod",
+      "action": "Ginga"
+    },
+    {
+      "situation": "Defense",
+      "modifier": "No Mod",
+      "action": "Slide Tackle"
+    },
+    {
+      "situation": "Offense",
+      "modifier": "Mod 1 & 2",
+      "action": "Rainbow Flick"
+    }
+  ],
+  "B": [
+    {
+      "situation": "Offense",
+      "modifier": "No Mod",
+      "action": "Short Pass"
+    },
+    {
+      "situation": "Offense",
+      "modifier": "Mod 1",
+      "action": "Lob Pass"
+    },
+    {
+      "situation": "Offense",
+      "modifier": "Mod 2",
+      "action": "Backwards Pass"
+    },
+    {
+      "situation": "Offense",
+      "modifier": "Mod 1 & 2",
+      "action": "Long Pass"
+    },
+    {
+      "situation": "Defense",
+      "modifier": "No Mod",
+      "action": "Switch Player"
+    }
+  ],
+  "X": [
+    {
+      "situation": "Offense",
+      "modifier": "No Mod",
+      "action": "Low Driven Shot"
+    },
+    {
+      "situation": "Offense",
+      "modifier": "Mod 1",
+      "action": "Finesse Shot"
+    },
+    {
+      "situation": "Offense",
+      "modifier": "Mod 2",
+      "action": "Chip Shot"
+    },
+    {
+      "situation": "Offense",
+      "modifier": "Mod 1 & 2",
+      "action": "Power Shot"
+    },
+    {
+      "situation": "Defense",
+      "modifier": "No Mod",
+      "action": "Standing Tackle"
+    },
+    {
+      "situation": "Ball in Air",
+      "modifier": "No Mod",
+      "action": "Volley"
+    },
+    {
+      "situation": "Ball in Air",
+      "modifier": "Mod 1",
+      "action": "Bicycle Kick"
+    },
+    {
+      "situation": "Ball in Air",
+      "modifier": "Mod 2",
+      "action": "Scorpion Kick"
+    },
+    {
+      "situation": "Ball in Air",
+      "modifier": "Mod 1 & 2",
+      "action": "Header"
+    }
+  ],
+  "Y": [
+    {
+      "situation": "Offense",
+      "modifier": "No Mod",
+      "action": "Through Play"
+    },
+    {
+      "situation": "Defense",
+      "modifier": "No Mod",
+      "action": "Team Press"
+    },
+    {
+      "situation": "Offense",
+      "modifier": "Mod 1",
+      "action": "Defensive Play 1"
+    },
+    {
+      "situation": "Offense",
+      "modifier": "Mod 2",
+      "action": "Defensive Play 2"
+    },
+    {
+      "situation": "Offense",
+      "modifier": "Mod 1 & 2",
+      "action": "Defensive Play 3"
+    },
+    {
+      "situation": "Defense",
+      "modifier": "Mod 1",
+      "action": "Defensive Play 1"
+    },
+    {
+      "situation": "Defense",
+      "modifier": "Mod 2",
+      "action": "Defensive Play 2"
+    },
+    {
+      "situation": "Defense",
+      "modifier": "Mod 1 & 2",
+      "action": "Defensive Play 3"
+    }
+  ],
+  "D-pad Up": [
+    {
+      "situation": "Defense",
+      "modifier": "No Mod",
+      "action": "Switch Player"
+    },
+    {
+      "situation": "Offense",
+      "modifier": "No Mod",
+      "action": "Switch Teammate"
+    },
+    {
+      "situation": "Offense",
+      "modifier": "Mod 1 & 2",
+      "action": "Move Teammate"
+    }
+  ],
+  "D-pad Down": [
+    {
+      "situation": "Defense",
+      "modifier": "No Mod",
+      "action": "Switch Player"
+    },
+    {
+      "situation": "Offense",
+      "modifier": "No Mod",
+      "action": "Switch Teammate"
+    },
+    {
+      "situation": "Offense",
+      "modifier": "Mod 1 & 2",
+      "action": "Move Teammate"
+    }
+  ],
+  "D-pad Left": [
+    {
+      "situation": "Defense",
+      "modifier": "No Mod",
+      "action": "Switch Player"
+    },
+    {
+      "situation": "Offense",
+      "modifier": "No Mod",
+      "action": "Switch Teammate"
+    },
+    {
+      "situation": "Offense",
+      "modifier": "Mod 1 & 2",
+      "action": "Move Teammate"
+    }
+  ],
+  "D-pad Right": [
+    {
+      "situation": "Defense",
+      "modifier": "No Mod",
+      "action": "Switch Player"
+    },
+    {
+      "situation": "Offense",
+      "modifier": "No Mod",
+      "action": "Switch Teammate"
+    },
+    {
+      "situation": "Offense",
+      "modifier": "Mod 1 & 2",
+      "action": "Move Teammate"
+    }
+  ],
+  "View / Back": [
+    {
+      "situation": "Any",
+      "modifier": "No Mod",
+      "action": ""
+    }
+  ],
+  "Menu / Start": [
+    {
+      "situation": "Any",
+      "modifier": "No Mod",
+      "action": ""
+    }
+  ]
+}

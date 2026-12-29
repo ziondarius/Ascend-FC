@@ -6,12 +6,19 @@
 <style>
 :root{--ink:#17232b;--muted:#687780;--line:#dce3e7;--bg:#f3f6f7;--blue:#275ee8}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}main{max-width:1120px;margin:auto;padding:36px 22px 56px}header{display:flex;justify-content:space-between;align-items:end;gap:18px;margin-bottom:20px}.eyebrow{font-size:12px;text-transform:uppercase;letter-spacing:.13em;font-weight:750;color:var(--blue)}h1{font-size:clamp(30px,5vw,46px);letter-spacing:-.045em;line-height:1.05;margin:6px 0}.intro,.hint{color:var(--muted)}.intro{margin:8px 0 0}.hint{font-size:13px;margin:4px 0 15px}button,select,input{font:inherit}button{cursor:pointer;border:1px solid var(--line);background:white;border-radius:9px;padding:9px 12px;font-weight:650;color:var(--ink)}button:hover{border-color:var(--blue);color:var(--blue)}.grid{display:grid;grid-template-columns:minmax(270px,.8fr) minmax(460px,1.5fr);gap:18px;align-items:start}.card{background:white;border:1px solid var(--line);border-radius:16px;box-shadow:0 8px 26px #1c2b3909}.visual{padding:19px;position:sticky;top:18px}.editor{padding:18px}.card h2{font-size:17px;margin:0}svg{display:block;width:100%;height:auto}.bodyshape{fill:#252f36;stroke:#11191e;stroke-width:4}.surface{fill:#303c44;stroke:#53616a;stroke-width:2}.ring{fill:#151e24;stroke:#73818a;stroke-width:5}.button-shape{fill:#182229;stroke:#73818a;stroke-width:2}.dpad{fill:#172128;stroke:#74818a;stroke-width:2}.blank-note{text-anchor:middle;fill:#cbd4d9;font-size:11px;letter-spacing:.04em}.group{border-top:1px solid var(--line);padding:14px 0 4px}.group-title{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:800;margin:0 0 8px}.control{display:grid;grid-template-columns:88px minmax(0,1fr);gap:10px;padding:10px 0;border-top:1px solid #edf0f2}.control-name{font-size:14px;font-weight:750;padding-top:8px}.rows{display:grid;gap:7px}.function-row{display:grid;grid-template-columns:minmax(95px,1fr) minmax(95px,1fr) minmax(125px,1.35fr) 32px;gap:7px}.function-row select,.function-row input{min-width:0;width:100%;border:1px solid var(--line);border-radius:8px;padding:8px;background:#fff;color:var(--ink)}.function-row input::placeholder{color:#9aa5ab}.remove{padding:4px;color:#7b858b;font-size:17px;line-height:1}.add{margin-top:2px;padding:6px 9px;font-size:12px;color:var(--blue);border-color:#d9e3ff;background:#f8faff;justify-self:start}.labels{display:grid;grid-template-columns:minmax(95px,1fr) minmax(95px,1fr) minmax(125px,1.35fr) 32px;gap:7px;padding:0 0 5px 98px;color:var(--muted);font-size:11px;font-weight:700}.status,.foot{font-size:12px;color:var(--muted)}.status{margin:13px 0 0}.foot{margin:15px 2px}.topbuttons{display:flex;gap:8px}@media(max-width:820px){main{padding:24px 14px}.grid{grid-template-columns:1fr}.visual{position:static}.visual svg{max-width:470px;margin:auto}.control{grid-template-columns:78px minmax(0,1fr)}.function-row,.labels{grid-template-columns:minmax(78px,1fr) minmax(78px,1fr) minmax(100px,1.2fr) 30px}.labels{padding-left:88px}}@media(max-width:520px){.function-row{grid-template-columns:1fr 1fr 30px}.function-row input{grid-column:1/3;grid-row:2}.function-row .remove{grid-column:3;grid-row:1/3}.labels{grid-template-columns:1fr 1fr 30px;padding-left:88px}.labels span:nth-child(3){display:none}}
 </style>
+<style>
+.function-row,.labels{grid-template-columns:minmax(76px,.85fr) minmax(76px,.85fr) minmax(95px,1.2fr) minmax(100px,1fr) 30px}
+.key-field{display:flex;gap:4px;min-width:0}.key-field input{min-width:0}.key-field button{padding:5px 7px;font-size:11px}
+.topbuttons{flex-wrap:wrap}.grid{grid-template-columns:minmax(250px,.65fr) minmax(550px,1.7fr)}
+@media(max-width:1000px){.grid{grid-template-columns:1fr}.visual{position:static}.visual svg{max-width:420px;margin:auto}}
+@media(max-width:620px){.function-row{grid-template-columns:1fr 1fr 30px}.function-row>input{grid-column:1/3;grid-row:2}.function-row .key-field{grid-column:1/3;grid-row:3}.function-row .remove{grid-column:3;grid-row:1/4}.labels{display:none}.control{grid-template-columns:1fr}.control-name{padding:0}}
+</style>
 </head>
 <body><main>
-<header><div><div class="eyebrow">Ascend FC · Controller setup</div><h1>Game Controller Layout</h1><p class="intro">Set an action, when it applies, and which modifier is held.</p></div><div class="topbuttons"><button id="reset" type="button">Clear mappings</button></div></header>
+<header><div><div class="eyebrow">Ascend FC · Input setup</div><h1>Control Layout</h1><p class="intro">Map controller functions and their keyboard equivalents.</p></div><div class="topbuttons"><button id="export" type="button">Export JSON</button><button id="import" type="button">Import JSON</button><input id="import-file" type="file" accept=".json,application/json" hidden><button id="reset" type="button">Clear mappings</button></div></header>
 <div class="grid">
 <section class="card visual"><h2>Blank controller</h2><p class="hint">Physical button shapes only. No actions shown here.</p><svg viewBox="0 0 520 380" role="img" aria-label="Blank game controller silhouette"><path class="bodyshape" d="M98 106Q106 72 148 69L372 69Q414 72 422 106L474 271Q488 316 457 331Q430 344 407 316L358 259Q344 244 324 244H196Q176 244 162 259L113 316Q90 344 63 331Q32 316 46 271Z"/><path class="surface" d="M155 91Q260 79 365 91L379 205Q260 193 141 205Z"/><circle class="ring" cx="169" cy="174" r="31"/><circle class="ring" cx="351" cy="205" r="31"/><path class="dpad" d="M81 166h18v-18h20v18h18v20h-18v18H99v-18H81z"/><circle class="button-shape" cx="394" cy="143" r="14"/><circle class="button-shape" cx="418" cy="167" r="14"/><circle class="button-shape" cx="370" cy="167" r="14"/><circle class="button-shape" cx="394" cy="191" r="14"/><rect class="button-shape" x="228" y="119" width="24" height="11" rx="5"/><rect class="button-shape" x="268" y="119" width="24" height="11" rx="5"/><circle class="button-shape" cx="260" cy="151" r="10"/><path d="M113 77Q128 58 166 58M354 58Q392 58 407 77" fill="none" stroke="#11191e" stroke-width="9" stroke-linecap="round"/><text class="blank-note" x="260" y="350">BLANK INPUT MAP</text></svg></section>
-<section class="card editor"><h2>Input mappings</h2><p class="hint">Each function has two independent selectors: a game situation and a modifier.</p><div class="labels"><span>Situation</span><span>Modifier</span><span>Function</span><span></span></div><div id="groups"></div><p class="status" id="status">Changes save automatically in this browser.</p></section>
+<section class="card editor"><h2>Input mappings</h2><p class="hint">Type keys separated by commas, or use Bind to capture a key or chord. Motion uses four keys in forward, left, back, right order. Export to Controller-Mappings.json in the project folder to apply movement, slow and speed bindings in game.</p><div class="labels"><span>Situation</span><span>Modifier</span><span>Function</span><span>Keyboard</span><span></span></div><div id="groups"></div><p class="status" id="status">Changes save automatically in this browser.</p></section>
 </div><p class="foot">Stick clicks are not included. Existing inputs from the earlier layout are carried over where this browser can access them.</p>
 </main>
 <script>
@@ -22,10 +29,116 @@ const oldKey='ascendfc-controller-mappings-v2', key='ascendfc-controller-mapping
 function initial(control){return {situation:'Any',modifier:['LB','RB'].includes(control)?'Definition':'No Mod',action:''}}
 function load(){let data={};try{data=JSON.parse(localStorage.getItem(key)||'{}')}catch{}if(!Object.keys(data).length){try{const old=JSON.parse(localStorage.getItem(oldKey)||'{}');for(const [control,rows] of Object.entries(old)){if(!Array.isArray(rows))continue;data[control]=rows.map(r=>({situation:r.condition==='In Air'?'Ball in Air':['Offense','Defense'].includes(r.condition)?r.condition:'Any',modifier:['LB','RB'].includes(control)?'Definition':modifiers.includes(r.condition)?r.condition:'No Mod',action:r.action||''}))}}catch{}}
 for(const g of groupsData)for(const c of g.controls)if(!Array.isArray(data[c])||data[c].length===0)data[c]=[initial(c)];return data}
-let mappings=load();const host=document.getElementById('groups'),status=document.getElementById('status');
-function save(){localStorage.setItem(key,JSON.stringify(mappings));status.textContent='Saved just now.'}
-function makeSelect(options,value,label,change){const s=document.createElement('select');s.setAttribute('aria-label',label);for(const item of options){const o=document.createElement('option');o.value=item;o.textContent=item;s.append(o)}s.value=options.includes(value)?value:options[0];s.addEventListener('change',()=>change(s.value));return s}
-function render(){host.replaceChildren();groupsData.forEach(g=>{const section=document.createElement('section');section.className='group';const title=document.createElement('h3');title.className='group-title';title.textContent=g.name;section.append(title);g.controls.forEach(control=>{const wrap=document.createElement('div');wrap.className='control';const name=document.createElement('div');name.className='control-name';name.textContent=control;const rows=document.createElement('div');rows.className='rows';mappings[control].forEach((fn,i)=>{const row=document.createElement('div');row.className='function-row';row.append(makeSelect(situations,fn.situation,'Situation for '+control, v=>{fn.situation=v;save()}),makeSelect(modifiers,fn.modifier,'Modifier for '+control,v=>{fn.modifier=v;save()}));const input=document.createElement('input');input.type='text';input.placeholder='Enter function';input.value=fn.action;input.setAttribute('aria-label','Function for '+control);input.addEventListener('input',()=>{fn.action=input.value;save()});const del=document.createElement('button');del.type='button';del.className='remove';del.textContent='×';del.title='Remove function';del.setAttribute('aria-label','Remove function for '+control);del.addEventListener('click',()=>{mappings[control].splice(i,1);if(!mappings[control].length)mappings[control].push(initial(control));save();render()});row.append(input,del);rows.append(row)});const add=document.createElement('button');add.type='button';add.className='add';add.textContent='＋ Add function';add.addEventListener('click',()=>{mappings[control].push(initial(control));save();render()});rows.append(add);wrap.append(name,rows);section.append(wrap)});host.append(section)})}
-document.getElementById('reset').addEventListener('click',()=>{if(!confirm('Clear saved controller mappings?'))return;mappings={};groupsData.forEach(g=>g.controls.forEach(c=>mappings[c]=[initial(c)]));save();render()});save();render();
+const savedLayout={"Left Stick":[{"situation":"Any","modifier":"No Mod","action":"Motion"}],"Right Stick":[{"situation":"Any","modifier":"No Mod","action":"Hesitation"},{"situation":"Any","modifier":"Mod 1","action":"Elastico, Nutmeg, Cryuff"},{"situation":"Any","modifier":"Mod 2","action":"Stepover, Nutmeg, Cryuff"},{"situation":"Any","modifier":"Mod 1 & 2","action":"Roulette, Pull-Push, Sombrero Flick"}],"LT":[{"situation":"Any","modifier":"No Mod","action":"Slow"}],"RT":[{"situation":"Any","modifier":"No Mod","action":"Speed"}],"LB":[{"situation":"Any","modifier":"Definition","action":"Mod 1"}],"RB":[{"situation":"Any","modifier":"Definition","action":"Mod 2"}],"A":[{"situation":"Offense","modifier":"No Mod","action":"Loft Up"},{"situation":"Ball in Air","modifier":"No Mod","action":"Ginga"},{"situation":"Defense","modifier":"No Mod","action":"Slide Tackle"},{"situation":"Offense","modifier":"Mod 1 & 2","action":"Rainbow Flick"}],"B":[{"situation":"Offense","modifier":"No Mod","action":"Short Pass"},{"situation":"Offense","modifier":"Mod 1","action":"Lob Pass"},{"situation":"Offense","modifier":"Mod 2","action":"Backwards Pass"},{"situation":"Offense","modifier":"Mod 1 & 2","action":"Long Pass"},{"situation":"Defense","modifier":"No Mod","action":"Switch Player"}],"X":[{"situation":"Offense","modifier":"No Mod","action":"Low Driven Shot"},{"situation":"Offense","modifier":"Mod 1","action":"Finesse Shot"},{"situation":"Offense","modifier":"Mod 2","action":"Chip Shot"},{"situation":"Offense","modifier":"Mod 1 & 2","action":"Power Shot"},{"situation":"Defense","modifier":"No Mod","action":"Standing Tackle"},{"situation":"Ball in Air","modifier":"No Mod","action":"Volley"},{"situation":"Ball in Air","modifier":"Mod 1","action":"Bicycle Kick"},{"situation":"Ball in Air","modifier":"Mod 2","action":"Scorpion Kick"},{"situation":"Ball in Air","modifier":"Mod 1 & 2","action":"Header"}],"Y":[{"situation":"Offense","modifier":"No Mod","action":"Through Play"},{"situation":"Defense","modifier":"No Mod","action":"Team Press"},{"situation":"Offense","modifier":"Mod 1","action":"Defensive Play 1"},{"situation":"Offense","modifier":"Mod 2","action":"Defensive Play 2"},{"situation":"Offense","modifier":"Mod 1 & 2","action":"Defensive Play 3"},{"situation":"Defense","modifier":"Mod 1","action":"Defensive Play 1"},{"situation":"Defense","modifier":"Mod 2","action":"Defensive Play 2"},{"situation":"Defense","modifier":"Mod 1 & 2","action":"Defensive Play 3"}],"D-pad Up":[{"situation":"Defense","modifier":"No Mod","action":"Switch Player"},{"situation":"Offense","modifier":"No Mod","action":"Switch Teammate"},{"situation":"Offense","modifier":"Mod 1 & 2","action":"Move Teammate"}],"D-pad Down":[{"situation":"Defense","modifier":"No Mod","action":"Switch Player"},{"situation":"Offense","modifier":"No Mod","action":"Switch Teammate"},{"situation":"Offense","modifier":"Mod 1 & 2","action":"Move Teammate"}],"D-pad Left":[{"situation":"Defense","modifier":"No Mod","action":"Switch Player"},{"situation":"Offense","modifier":"No Mod","action":"Switch Teammate"},{"situation":"Offense","modifier":"Mod 1 & 2","action":"Move Teammate"}],"D-pad Right":[{"situation":"Defense","modifier":"No Mod","action":"Switch Player"},{"situation":"Offense","modifier":"No Mod","action":"Switch Teammate"},{"situation":"Offense","modifier":"Mod 1 & 2","action":"Move Teammate"}],"View / Back":[{"situation":"Any","modifier":"No Mod","action":""}],"Menu / Start":[{"situation":"Any","modifier":"No Mod","action":""}]};
+const storageKey='ascendfc-control-layout-v4';
+const defaults={Motion:['W','A','S','D'],Slow:['C'],Speed:['LeftShift']};
+function normalize(data,seed=false){
+  const result={};
+  for(const g of groupsData)for(const c of g.controls){
+    const rows=Array.isArray(data?.[c])?data[c]:[];
+    result[c]=(rows.length?rows:[initial(c)]).map(r=>({
+      situation:situations.includes(r.situation)?r.situation:'Any',
+      modifier:modifiers.includes(r.modifier)?r.modifier:'No Mod',
+      action:String(r.action||''),
+      keys:Array.isArray(r.keys)?r.keys.map(String).filter(Boolean):seed?[...(defaults[r.action]||[])]:[]
+    }));
+  }
+  return result;
+}
+let mappings;
+try{
+  const stored=localStorage.getItem(storageKey);
+  if(stored)mappings=normalize(JSON.parse(stored));
+  else {
+    const hasOld=localStorage.getItem(key)||localStorage.getItem(oldKey);
+    mappings=normalize(hasOld?load():savedLayout,true);
+  }
+}catch{mappings=normalize(savedLayout,true)}
+const host=document.getElementById('groups'),status=document.getElementById('status');
+let capture=null;
+function save(){
+  try{localStorage.setItem(storageKey,JSON.stringify(mappings));status.textContent='Changes saved in this browser.'}
+  catch{status.textContent='Browser storage is unavailable. Export JSON to keep your changes.'}
+}
+function makeSelect(options,value,label,change){
+  const s=document.createElement('select');s.setAttribute('aria-label',label);
+  for(const item of options){const o=document.createElement('option');o.value=item;o.textContent=item;s.append(o)}
+  s.value=options.includes(value)?value:options[0];s.addEventListener('change',()=>change(s.value));return s;
+}
+function keyName(e){
+  const names={ShiftLeft:'LeftShift',ShiftRight:'RightShift',ControlLeft:'LeftCtrl',ControlRight:'RightCtrl',
+    AltLeft:'LeftAlt',AltRight:'RightAlt',MetaLeft:'LeftMeta',MetaRight:'RightMeta',Space:'Space',
+    ArrowUp:'Up',ArrowDown:'Down',ArrowLeft:'Left',ArrowRight:'Right',Escape:'Escape'};
+  return names[e.code]||(/^Key[A-Z]$/.test(e.code)?e.code.slice(3):/^Digit[0-9]$/.test(e.code)?e.code.slice(5):e.code||e.key);
+}
+document.addEventListener('keydown',e=>{
+  if(!capture)return;
+  e.preventDefault();e.stopPropagation();
+  if(e.repeat)return;
+  if(e.code==='Escape'){capture=null;status.textContent='Key capture canceled.';return}
+  const name=keyName(e),mods=[];
+  if(e.ctrlKey&&!e.code.startsWith('Control'))mods.push('Ctrl');
+  if(e.altKey&&!e.code.startsWith('Alt'))mods.push('Alt');
+  if(e.shiftKey&&!e.code.startsWith('Shift'))mods.push('Shift');
+  if(e.metaKey&&!e.code.startsWith('Meta'))mods.push('Meta');
+  const chord=[...mods,name].join('+');
+  if(!capture.keys.includes(chord))capture.keys.push(chord);
+  capture=null;save();render();
+},true);
+function render(){
+  host.replaceChildren();
+  for(const g of groupsData){
+    const section=document.createElement('section');section.className='group';
+    const title=document.createElement('h3');title.className='group-title';title.textContent=g.name;section.append(title);
+    for(const control of g.controls){
+      const wrap=document.createElement('div');wrap.className='control';
+      const name=document.createElement('div');name.className='control-name';name.textContent=control;
+      const rows=document.createElement('div');rows.className='rows';
+      mappings[control].forEach((fn,i)=>{
+        const row=document.createElement('div');row.className='function-row';
+        row.append(makeSelect(situations,fn.situation,'Situation for '+control,v=>{fn.situation=v;save()}),
+          makeSelect(modifiers,fn.modifier,'Modifier for '+control,v=>{fn.modifier=v;save()}));
+        const action=document.createElement('input');action.type='text';action.placeholder='Enter function';action.value=fn.action;
+        action.setAttribute('aria-label','Function for '+control);action.addEventListener('input',()=>{fn.action=action.value;save()});
+        const field=document.createElement('div');field.className='key-field';
+        const keys=document.createElement('input');keys.type='text';keys.placeholder='Add keys';keys.value=fn.keys.join(', ');
+        keys.setAttribute('aria-label','Keyboard keys for '+control);
+        keys.addEventListener('input',()=>{fn.keys=keys.value.split(',').map(s=>s.trim()).filter(Boolean);save()});
+        const bind=document.createElement('button');bind.type='button';bind.textContent='Bind';
+        bind.addEventListener('click',()=>{capture=fn;status.textContent='Press a key or chord. Escape cancels.'});
+        field.append(keys,bind);
+        const del=document.createElement('button');del.type='button';del.className='remove';del.textContent='×';
+        del.title='Remove function';del.setAttribute('aria-label','Remove function for '+control);
+        del.addEventListener('click',()=>{mappings[control].splice(i,1);if(!mappings[control].length)mappings[control].push({...initial(control),keys:[]});save();render()});
+        row.append(action,field,del);rows.append(row);
+      });
+      const add=document.createElement('button');add.type='button';add.className='add';add.textContent='＋ Add function';
+      add.addEventListener('click',()=>{mappings[control].push({...initial(control),keys:[]});save();render()});
+      rows.append(add);wrap.append(name,rows);section.append(wrap);
+    }
+    host.append(section);
+  }
+}
+document.getElementById('reset').addEventListener('click',()=>{
+  if(!confirm('Clear saved control mappings?'))return;
+  mappings=normalize({});save();render();
+});
+document.getElementById('export').addEventListener('click',()=>{
+  const url=URL.createObjectURL(new Blob([JSON.stringify(mappings,null,2)+'\n'],{type:'application/json'}));
+  const a=document.createElement('a');a.href=url;a.download='Controller-Mappings.json';a.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);status.textContent='Exported control mappings.';
+});
+const file=document.getElementById('import-file');
+document.getElementById('import').addEventListener('click',()=>file.click());
+file.addEventListener('change',async()=>{
+  if(!file.files.length)return;
+  try{
+    const data=JSON.parse(await file.files[0].text());
+    if(!data||!groupsData.some(g=>g.controls.some(c=>Array.isArray(data[c]))))throw Error('Invalid layout');
+    mappings=normalize(data);save();render();status.textContent='Imported control mappings.';
+  }catch{status.textContent='Could not import that mapping file.'}
+  file.value='';
+});
+save();render();
 </script>
 </body></html>
