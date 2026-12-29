@@ -29,6 +29,7 @@ protected:
     bool bCameraFocusInitialized=false;
     bool bLocomotionStarted=false;
     float SmoothedSpeed=0.f, SmoothedDirection=0.f, ForwardLean=0.f, SideLean=0.f;
+    FVector PreviousVelocity=FVector::ZeroVector;
     UPROPERTY(EditAnywhere, Category="Football|Movement") float WalkSpeed=420.0f;
     UPROPERTY(EditAnywhere, Category="Football|Movement") float SprintSpeed=650.0f;
     UPROPERTY(EditAnywhere, Category="Football|Movement") float SlowSpeed=220.0f;

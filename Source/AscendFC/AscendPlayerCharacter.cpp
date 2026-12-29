@@ -36,14 +36,23 @@ void AAscendPlayerCharacter::UpdateLocomotionAnimation(float Delta)
     const FVector Velocity=GetVelocity();const float Speed=Velocity.Size2D();
     const float Direction=Speed>10.f?FMath::RadiansToDegrees(FMath::Atan2(FVector::DotProduct(Velocity,GetActorRightVector()),FVector::DotProduct(Velocity,GetActorForwardVector()))):0.f;
     SmoothedSpeed=FMath::FInterpTo(SmoothedSpeed,Speed,Delta,8.f);
-    SmoothedDirection+=FMath::FindDeltaAngleDegrees(SmoothedDirection,Direction)*FMath::Clamp(Delta*8.f,0.f,1.f);
+    SmoothedDirection=FMath::UnwindDegrees(SmoothedDirection+FMath::FindDeltaAngleDegrees(SmoothedDirection,Direction)*FMath::Clamp(Delta*8.f,0.f,1.f));
     FVector BlendInput=FVector::ZeroVector;
     for(int32 Axis=0;Axis<2;++Axis){const FBlendParameter P=LocomotionBlendSpace->GetAxisParameter(Axis);BlendInput[Axis]=FMath::Clamp(P.DisplayName.Contains(TEXT("Speed"))?SmoothedSpeed:SmoothedDirection,P.Min,P.Max);}
-    if(UAnimSingleNodeInstance* Anim=GetMesh()->GetSingleNodeInstance())Anim->SetBlendSpacePosition(BlendInput);
+    if(UAnimSingleNodeInstance* Anim=GetMesh()->GetSingleNodeInstance())
+    {
+        Anim->SetBlendSpacePosition(BlendInput);
+        // Increase cadence gradually above the template's running speed.
+        Anim->SetPlayRate(FMath::Clamp(Speed/520.f,1.f,1.25f));
+    }
     const float SprintLean=FMath::GetMappedRangeValueClamped(FVector2D(WalkSpeed,SprintSpeed),FVector2D(3,11),Speed);
     const float TargetLean=Speed<30.f?0.f:SprintLean;
-    const float Lateral=FVector::DotProduct(GetCharacterMovement()->GetCurrentAcceleration(),GetActorRightVector());
-    ForwardLean=FMath::FInterpTo(ForwardLean,TargetLean,Delta,6.f);SideLean=FMath::FInterpTo(SideLean,FMath::Clamp(Lateral/200.f,-4.f,4.f),Delta,5.f);
+    const FVector Acceleration=(Velocity-PreviousVelocity)/FMath::Max(Delta,0.001f);
+    PreviousVelocity=Velocity;
+    const float Lateral=FVector::DotProduct(Acceleration,GetActorRightVector());
+    const float Braking=FVector::DotProduct(Acceleration,GetActorForwardVector());
+    ForwardLean=FMath::FInterpTo(ForwardLean,FMath::Clamp(TargetLean+Braking/350.f,-3.f,14.f),Delta,6.f);
+    SideLean=FMath::FInterpTo(SideLean,FMath::Clamp(Lateral/250.f,-7.f,7.f),Delta,5.f);
     GetMesh()->SetRelativeRotation(FRotator(-ForwardLean,0,SideLean).Quaternion()*FRotator(0,-90,0).Quaternion());
 }
 void AAscendPlayerCharacter::UpdateTacticalCamera(float Delta)
