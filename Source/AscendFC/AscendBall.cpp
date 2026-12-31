@@ -203,6 +203,14 @@ void AAscendBall::KickAway(FVector VelocityChange)
     Collision->AddImpulse(VelocityChange,NAME_None,true);
 }
 
+void AAscendBall::ApplyNetImpact(float VelocityRetention)
+{
+    if(!Collision||!Collision->IsSimulatingPhysics())return;
+    Collision->SetPhysicsLinearVelocity(Collision->GetPhysicsLinearVelocity()*FMath::Clamp(VelocityRetention,0.f,1.f));
+    Collision->SetPhysicsAngularVelocityInRadians(Collision->GetPhysicsAngularVelocityInRadians()*0.55f);
+    Collision->WakeAllRigidBodies();
+}
+
 void AAscendBall::ResetToLocation(const FVector& Location)
 {
     if(IsDribbled())EndDribble();

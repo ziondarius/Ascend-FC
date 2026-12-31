@@ -1,6 +1,7 @@
 #include "AscendPlayerCharacter.h"
 #include "AscendBall.h"
 #include "AscendDribbleAnimInstance.h"
+#include "AscendFootballPitch.h"
 #include "Animation/AnimSingleNodeInstance.h"
 #include "Animation/BlendSpace.h"
 #include "Camera/CameraComponent.h"
@@ -111,6 +112,12 @@ AAscendPlayerCharacter::AAscendPlayerCharacter()
     BroadcastCamera->FieldOfView=TacticalFOV;
 }
 
+void AAscendPlayerCharacter::BeginPlay()
+{
+    Super::BeginPlay();
+    PracticeSpawnTransform=GetActorTransform();
+}
+
 void AAscendPlayerCharacter::SetupPlayerInputComponent(UInputComponent* Input)
 {
     Super::SetupPlayerInputComponent(Input);
@@ -119,6 +126,8 @@ void AAscendPlayerCharacter::SetupPlayerInputComponent(UInputComponent* Input)
     Input->BindAxis(TEXT("MoveRight"),this,&AAscendPlayerCharacter::MoveRight);
     Input->BindAxis(TEXT("SlowControl"),this,&AAscendPlayerCharacter::SetSlowControl);
     Input->BindAxis(TEXT("Sprint"),this,&AAscendPlayerCharacter::SetSprint);
+    Input->BindAction(TEXT("Shoot"),IE_Pressed,this,&AAscendPlayerCharacter::Shoot);
+    Input->BindAction(TEXT("ResetPractice"),IE_Pressed,this,&AAscendPlayerCharacter::ResetPractice);
 }
 void AAscendPlayerCharacter::MoveForward(float V){ForwardInput=V;}
 void AAscendPlayerCharacter::MoveRight(float V){RightInput=V;}
@@ -127,6 +136,78 @@ void AAscendPlayerCharacter::SetSprint(float V){SprintAmount=FMath::Clamp(V,0.f,
 void AAscendPlayerCharacter::UpdateMovementSpeed()
 {
     GetCharacterMovement()->MaxWalkSpeed=FMath::Lerp(FMath::Lerp(RunSpeed,SprintSpeed,SprintAmount),SlowSpeed,SlowAmount);
+}
+
+FVector AAscendPlayerCharacter::CalculatePracticeShotVelocity(const FVector& Direction)
+{
+    return Direction.GetSafeNormal2D()*1850.f+FVector(0,0,360.f);
+}
+
+float AAscendPlayerCharacter::CalculateBroadcastArmLength(float BallSeparation,float BaseDistance)
+{
+    return BaseDistance+FMath::GetMappedRangeValueClamped(FVector2D(0,4800),FVector2D(0,2100),BallSeparation);
+}
+
+void AAscendPlayerCharacter::Shoot()
+{
+    if(bShotInProgress||!GetCharacterMovement()->IsMovingOnGround())return;
+    AAscendBall* Ball=GetDribbledBall();
+    if(!Ball)
+    {
+        float BestDistance=220.f;
+        for(TActorIterator<AAscendBall> It(GetWorld());It;++It)
+        {
+            AAscendBall* Candidate=*It;
+            if(!Candidate->CanBeDribbled())continue;
+            const float Distance=FVector::DistSquared2D(Candidate->GetActorLocation(),GetActorLocation());
+            if(Distance<BestDistance*BestDistance){Ball=Candidate;BestDistance=FMath::Sqrt(Distance);}
+        }
+    }
+    if(!Ball)return;
+    const FVector Input=GetMovementIntent();
+    ShotDirection=Input.SizeSquared2D()>0.04f?Input.GetSafeNormal2D():GetActorForwardVector().GetSafeNormal2D();
+    ShotBall=Ball;ShotStartedAt=GetWorld()->GetTimeSeconds();bShotInProgress=true;bShotStruck=false;
+    Turn=FAscendDribbleTurn();
+    GetCharacterMovement()->bOrientRotationToMovement=false;
+    SetActorRotation(FRotator(0,ShotDirection.Rotation().Yaw,0));
+}
+
+void AAscendPlayerCharacter::UpdateShot()
+{
+    if(!bShotInProgress)return;
+    const double Elapsed=GetWorld()->GetTimeSeconds()-ShotStartedAt;
+    if(!bShotStruck&&Elapsed>=0.26)
+    {
+        if(AAscendBall* Ball=ShotBall.Get())
+        {
+            const bool bStillPlayable=Ball->IsDribbledBy(this)||
+                FVector::DistSquared2D(Ball->GetActorLocation(),GetActorLocation())<FMath::Square(360.f);
+            if(bStillPlayable)Ball->KickAway(CalculatePracticeShotVelocity(ShotDirection));
+        }
+        bShotStruck=true;
+    }
+    if(Elapsed>=0.58)
+    {
+        bShotInProgress=false;ShotBall.Reset();
+        GetCharacterMovement()->bOrientRotationToMovement=true;
+    }
+}
+
+void AAscendPlayerCharacter::ResetPractice()
+{
+    for(TActorIterator<AAscendFootballPitch> It(GetWorld());It;++It)
+    {
+        It->ResetPractice();
+        break;
+    }
+    SetActorTransform(PracticeSpawnTransform,false,nullptr,ETeleportType::ResetPhysics);
+    GetCharacterMovement()->StopMovementImmediately();
+    ConsumeMovementInputVector();
+    ForwardInput=0.f;RightInput=0.f;SlowAmount=0.f;SprintAmount=0.f;
+    UpdateMovementSpeed();
+    ControlledBall.Reset();Turn=FAscendDribbleTurn();ShotBall.Reset();
+    bShotInProgress=false;bShotStruck=false;
+    bCameraFocusInitialized=false;
 }
 AAscendBall* AAscendPlayerCharacter::GetDribbledBall() const
 {
@@ -315,19 +396,23 @@ void AAscendPlayerCharacter::UpdateTacticalCamera(float Delta)
     FVector Focus=GetActorLocation()-FVector(0,0,55);
     Focus+=GetVelocity().GetClampedToMaxSize(650.f)*0.35f;
     float Separation=0.f;
+    float Closest=MAX_flt;
+    FVector BallOffset=FVector::ZeroVector;
     for(TActorIterator<AAscendBall> It(GetWorld());It;++It)
     {
         const FVector D=(*It)->GetActorLocation()-GetActorLocation();
-        if(D.Size2D()<2200.f)
+        if(D.Size2D()<Closest)
         {
-            Focus+=FVector(D.X,D.Y,0).GetClampedToMaxSize(1000.f)*0.32f;
-            Separation=D.Size2D();break;
+            Closest=D.Size2D();
+            BallOffset=FVector(D.X,D.Y,0);
+            Separation=Closest;
         }
     }
+    Focus+=BallOffset*0.48f;
     if(!bCameraFocusInitialized){SmoothedCameraFocus=Focus;bCameraFocusInitialized=true;}
     SmoothedCameraFocus=FMath::VInterpTo(SmoothedCameraFocus,Focus,Delta,5.f);
     CameraBoom->TargetOffset=SmoothedCameraFocus-GetActorLocation();
-    const float Zoom=TacticalDistance+FMath::GetMappedRangeValueClamped(FVector2D(0,1600),FVector2D(0,850),Separation);
+    const float Zoom=CalculateBroadcastArmLength(Separation,TacticalDistance);
     CameraBoom->TargetArmLength=FMath::FInterpTo(CameraBoom->TargetArmLength,Zoom,Delta,3.f);
 }
 
@@ -352,5 +437,6 @@ void AAscendPlayerCharacter::Tick(float Delta)
     }
     UpdateDribbleTurn(Delta);
     UpdateLocomotionAnimation(Delta);
+    UpdateShot();
     UpdateTacticalCamera(Delta);
 }

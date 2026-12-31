@@ -28,12 +28,17 @@ AAscendFootballPitch::AAscendFootballPitch()
     Markings->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     BoundaryAndGoalCollision=CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("SolidBoundariesAndGoalNet"));
     BoundaryAndGoalCollision->SetupAttachment(Root);BoundaryAndGoalCollision->SetCollisionProfileName(TEXT("BlockAll"));
+    BoundaryAndGoalCollision->SetHiddenInGame(true);
+    BoundaryAndGoalCollision->SetNotifyRigidBodyCollision(true);
+    BoundaryAndGoalCollision->OnComponentHit.AddDynamic(this,&AAscendFootballPitch::HandleBoundaryHit);
     GoalFrame=CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("GoalPostsAndCrossbars"));
     GoalFrame->SetupAttachment(Root);GoalFrame->SetCollisionProfileName(TEXT("BlockAll"));
+    GoalNetVisual=CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("GoalNetVisual"));
+    GoalNetVisual->SetupAttachment(Root);GoalNetVisual->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     if(CubeMesh.Succeeded())
     {
         Markings->SetStaticMesh(CubeMesh.Object);BoundaryAndGoalCollision->SetStaticMesh(CubeMesh.Object);
-        GoalFrame->SetStaticMesh(CubeMesh.Object);
+        GoalFrame->SetStaticMesh(CubeMesh.Object);GoalNetVisual->SetStaticMesh(CubeMesh.Object);
     }
     auto MakeZone=[this](const TCHAR* Name)
     {
@@ -65,6 +70,16 @@ void AAscendFootballPitch::AddGoalFrame(FVector C,FVector S)
 {
     GoalFrame->AddInstance(FTransform(FRotator::ZeroRotator,C,S/CmPerM));
 }
+void AAscendFootballPitch::AddNetCord(FVector A,FVector B,FVector Outward,float Weight,int32 GoalIndex)
+{
+    const FVector D=B-A;
+    const FTransform Rest(D.Rotation(),(A+B)*0.5f,FVector(D.Size()/CmPerM,0.018f,0.018f));
+    const int32 Index=GoalNetVisual->AddInstance(Rest);
+    FNetCordVisual Cord;
+    Cord.InstanceIndex=Index;Cord.RestTransform=Rest;Cord.Outward=Outward.GetSafeNormal();
+    Cord.Weight=FMath::Clamp(Weight,0.f,1.f);Cord.GoalIndex=GoalIndex;
+    NetCords.Add(Cord);
+}
 void AAscendFootballPitch::AddLineBetween(FVector A,FVector B,float T)
 {
     const FVector D=B-A;
@@ -74,6 +89,7 @@ void AAscendFootballPitch::AddLineBetween(FVector A,FVector B,float T)
 void AAscendFootballPitch::BuildPitch()
 {
     Markings->ClearInstances();BoundaryAndGoalCollision->ClearInstances();GoalFrame->ClearInstances();
+    GoalNetVisual->ClearInstances();NetCords.Reset();NetPulse[0]=NetPulse[1]=0.f;bNetVisualDirty=false;
     const float L=LengthMeters*CmPerM,W=WidthMeters*CmPerM,X=L*0.5f,Y=W*0.5f;
     const float Runoff=FMath::Max(300.f,RunoffMeters*CmPerM);
     Ground->SetRelativeLocation(FVector(0,0,-8));
@@ -88,6 +104,7 @@ void AAscendFootballPitch::BuildPitch()
         };
         Ground->SetMaterial(0,Color(FLinearColor(0.055f,0.27f,0.075f)));
         Markings->SetMaterial(0,Color(FLinearColor(0.95f,0.95f,0.90f)));
+        GoalNetVisual->SetMaterial(0,Color(FLinearColor(0.72f,0.78f,0.73f)));
     }
     auto Line=[this](FVector A,FVector B)
     {
@@ -120,6 +137,73 @@ void AAscendFootballPitch::BuildPitch()
         AddBarrier({(GX+BackX)/2,0,NetH-8},{GoalDepth,GoalHalf*2,NetT});
         AddGoalFrame({GX,-GoalHalf,116},{12,12,244});AddGoalFrame({GX,GoalHalf,116},{12,12,244});
         AddGoalFrame({GX,0,CrossbarHeight-8},{12,GoalHalf*2,12});
+
+        const int32 GoalIndex=S<0.f?0:1;
+        // Subdivided cords let each part of the net move independently after impact.
+        for(int32 Column=0;Column<=8;++Column)
+        {
+            const float CordY=-GoalHalf+GoalHalf*2.f*Column/8.f;
+            for(int32 Segment=0;Segment<8;++Segment)
+            {
+                const float Z0=CrossbarHeight*Segment/8.f,Z1=CrossbarHeight*(Segment+1)/8.f;
+                const float YWeight=FMath::Sin(PI*Column/8.f),ZWeight=FMath::Sin(PI*(Segment+0.5f)/8.f);
+                AddNetCord({BackX,CordY,Z0},{BackX,CordY,Z1},{S,0,0},YWeight*ZWeight,GoalIndex);
+            }
+        }
+        for(int32 Row=0;Row<=8;++Row)
+        {
+            const float Z=CrossbarHeight*Row/8.f;
+            for(int32 Segment=0;Segment<8;++Segment)
+            {
+                const float Y0=-GoalHalf+GoalHalf*2.f*Segment/8.f,Y1=-GoalHalf+GoalHalf*2.f*(Segment+1)/8.f;
+                const float YWeight=FMath::Sin(PI*(Segment+0.5f)/8.f),ZWeight=FMath::Sin(PI*Row/8.f);
+                AddNetCord({BackX,Y0,Z},{BackX,Y1,Z},{S,0,0},YWeight*ZWeight,GoalIndex);
+            }
+        }
+        for(float Side:{-1.f,1.f})
+        {
+            const float SideY=Side*GoalHalf;
+            for(int32 Depth=0;Depth<=4;++Depth)
+            {
+                const float CordX=S*(X+GoalDepth*Depth/4.f);
+                for(int32 Segment=0;Segment<8;++Segment)
+                {
+                    const float Z0=CrossbarHeight*Segment/8.f,Z1=CrossbarHeight*(Segment+1)/8.f;
+                    const float Weight=FMath::Sin(PI*Depth/4.f)*FMath::Sin(PI*(Segment+0.5f)/8.f);
+                    AddNetCord({CordX,SideY,Z0},{CordX,SideY,Z1},{0,Side,0},Weight,GoalIndex);
+                }
+            }
+            for(int32 Row=0;Row<=4;++Row)
+            {
+                const float Z=CrossbarHeight*Row/4.f;
+                for(int32 Segment=0;Segment<4;++Segment)
+                {
+                    const float X0=S*(X+GoalDepth*Segment/4.f),X1=S*(X+GoalDepth*(Segment+1)/4.f);
+                    const float Weight=FMath::Sin(PI*(Segment+0.5f)/4.f)*FMath::Sin(PI*Row/4.f);
+                    AddNetCord({X0,SideY,Z},{X1,SideY,Z},{0,Side,0},Weight,GoalIndex);
+                }
+            }
+        }
+        for(int32 Depth=0;Depth<=4;++Depth)
+        {
+            const float CordX=S*(X+GoalDepth*Depth/4.f);
+            for(int32 Segment=0;Segment<8;++Segment)
+            {
+                const float Y0=-GoalHalf+GoalHalf*2.f*Segment/8.f,Y1=-GoalHalf+GoalHalf*2.f*(Segment+1)/8.f;
+                const float Weight=FMath::Sin(PI*Depth/4.f)*FMath::Sin(PI*(Segment+0.5f)/8.f);
+                AddNetCord({CordX,Y0,CrossbarHeight},{CordX,Y1,CrossbarHeight},{0,0,1},Weight,GoalIndex);
+            }
+        }
+        for(int32 Column=0;Column<=8;++Column)
+        {
+            const float CordY=-GoalHalf+GoalHalf*2.f*Column/8.f;
+            for(int32 Segment=0;Segment<4;++Segment)
+            {
+                const float X0=S*(X+GoalDepth*Segment/4.f),X1=S*(X+GoalDepth*(Segment+1)/4.f);
+                const float Weight=FMath::Sin(PI*(Segment+0.5f)/4.f)*FMath::Sin(PI*Column/8.f);
+                AddNetCord({X0,CordY,CrossbarHeight},{X1,CordY,CrossbarHeight},{0,0,1},Weight,GoalIndex);
+            }
+        }
     }
     auto Zone=[](UBoxComponent* Box,FVector Center,FVector Extent)
     {
@@ -138,8 +222,72 @@ void AAscendFootballPitch::BuildPitch()
 void AAscendFootballPitch::ResetBall(AAscendBall* Ball)
 {
     if(!IsValid(Ball))return;
-    const FVector Center=GetActorTransform().TransformPosition(FVector(0,0,-8.f+AAscendBall::Radius+2.f));
-    Ball->ResetToLocation(Center);
+    ScoredBalls.Remove(TWeakObjectPtr<AAscendBall>(Ball));
+    const FVector Kickoff=GetActorTransform().TransformPosition(FVector(260.f,0,-8.f+AAscendBall::Radius+2.f));
+    Ball->ResetToLocation(Kickoff);
+    PreviousBallPositions.Add(TWeakObjectPtr<AAscendBall>(Ball),GetActorTransform().InverseTransformPosition(Kickoff));
+}
+
+void AAscendFootballPitch::ResetPractice()
+{
+    GoalCount=0;LastGoalTime=-100.0;NetHitCount=0;NetPulse[0]=NetPulse[1]=0.f;
+    bNetVisualDirty=true;ScoredBalls.Reset();PreviousBallPositions.Reset();OutsidePlayers.Reset();
+    for(TActorIterator<AAscendBall> It(GetWorld());It;++It)ResetBall(*It);
+}
+
+bool AAscendFootballPitch::IsGoalPosition(const FVector& P,float FieldHalfLength,float BallRadius,EAscendGoalEnd& OutEnd)
+{
+    if(FMath::Abs(P.X)<=FieldHalfLength+BallRadius||FMath::Abs(P.Y)+BallRadius>=GoalHalf-6.f||
+        P.Z-BallRadius<-2.f||P.Z+BallRadius>=CrossbarHeight-14.f)return false;
+    OutEnd=P.X<0.f?EAscendGoalEnd::NegativeX:EAscendGoalEnd::PositiveX;
+    return true;
+}
+
+bool AAscendFootballPitch::HasCrossedGoalLine(const FVector& Previous,const FVector& Current,
+    float FieldHalfLength,float BallRadius,EAscendGoalEnd& OutEnd)
+{
+    const float Limit=FieldHalfLength+BallRadius;
+    if(Previous.X<Limit&&Current.X>=Limit)
+    {
+        OutEnd=EAscendGoalEnd::PositiveX;
+        return true;
+    }
+    if(Previous.X>-Limit&&Current.X<=-Limit)
+    {
+        OutEnd=EAscendGoalEnd::NegativeX;
+        return true;
+    }
+    return false;
+}
+
+void AAscendFootballPitch::HandleBoundaryHit(UPrimitiveComponent*,AActor* OtherActor,UPrimitiveComponent*,FVector,const FHitResult& Hit)
+{
+    AAscendBall* Ball=Cast<AAscendBall>(OtherActor);
+    if(!Ball)return;
+    const FVector P=GetActorTransform().InverseTransformPosition(Hit.ImpactPoint);
+    const float X=LengthMeters*CmPerM*0.5f;
+    if(FMath::Abs(P.X)<X-30.f||FMath::Abs(P.X)>X+GoalDepth+90.f||FMath::Abs(P.Y)>GoalHalf+90.f||
+        P.Z<-20.f||P.Z>CrossbarHeight+90.f)return;
+    const int32 GoalIndex=P.X<0.f?0:1;
+    Ball->ApplyNetImpact();
+    NetPulse[GoalIndex]=1.f;
+    bNetVisualDirty=true;
+    ++NetHitCount;
+}
+
+void AAscendFootballPitch::UpdateGoalNet(float DeltaSeconds)
+{
+    NetPulse[0]=FMath::Max(0.f,NetPulse[0]-DeltaSeconds*1.05f);
+    NetPulse[1]=FMath::Max(0.f,NetPulse[1]-DeltaSeconds*1.05f);
+    if(!bNetVisualDirty)return;
+    for(const FNetCordVisual& Cord:NetCords)
+    {
+        FTransform Updated=Cord.RestTransform;
+        Updated.AddToTranslation(Cord.Outward*(90.f*NetPulse[Cord.GoalIndex]*Cord.Weight));
+        GoalNetVisual->UpdateInstanceTransform(Cord.InstanceIndex,Updated,false,false,true);
+    }
+    GoalNetVisual->MarkRenderStateDirty();
+    bNetVisualDirty=NetPulse[0]>0.f||NetPulse[1]>0.f;
 }
 
 void AAscendFootballPitch::ResetMatchBall(AActor* Player)
@@ -157,6 +305,7 @@ void AAscendFootballPitch::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
     if(!GetWorld()||!GetWorld()->IsGameWorld())return;
+    UpdateGoalNet(DeltaSeconds);
     TArray<AActor*> Candidates;
     TSet<AActor*> Unique;
     for(UBoxComponent* Zone:{OutOfBoundsZone.Get(),OtherOutOfBoundsZone.Get(),NegativeEndZone.Get(),PositiveEndZone.Get()})
@@ -172,12 +321,21 @@ void AAscendFootballPitch::Tick(float DeltaSeconds)
         const FVector P=GetActorTransform().InverseTransformPosition(Actor->GetActorLocation());
         if(AAscendBall* Ball=Cast<AAscendBall>(Actor))
         {
-            // The entire ball must cross the line. A goal takes priority over out.
+            // Count only once when the whole ball clears the line inside the mouth.
             const float R=AAscendBall::Radius;
-            if(FMath::Abs(P.X)>X+R && FMath::Abs(P.Y)+R<GoalHalf-6.f && P.Z+R<CrossbarHeight-14.f)
+            const TWeakObjectPtr<AAscendBall> BallKey(Ball);
+            const FVector* Previous=PreviousBallPositions.Find(BallKey);
+            EAscendGoalEnd End=EAscendGoalEnd::NegativeX;
+            const bool bCrossed=Previous&&HasCrossedGoalLine(*Previous,P,X,R,End);
+            PreviousBallPositions.Add(BallKey,P);
+            if(bCrossed&&IsGoalPosition(P,X,R,End))
             {
-                const EAscendGoalEnd End=P.X<0?EAscendGoalEnd::NegativeX:EAscendGoalEnd::PositiveX;
-                ResetBall(Ball);OnGoalScored.Broadcast(Ball,End);
+                if(!ScoredBalls.Contains(TWeakObjectPtr<AAscendBall>(Ball)))
+                {
+                    ScoredBalls.Add(TWeakObjectPtr<AAscendBall>(Ball));
+                    ++GoalCount;LastGoalTime=GetWorld()->GetTimeSeconds();
+                    OnGoalScored.Broadcast(Ball,End);
+                }
             }
             else if(FMath::Abs(P.X)>X+R || FMath::Abs(P.Y)>Y+R)
             {

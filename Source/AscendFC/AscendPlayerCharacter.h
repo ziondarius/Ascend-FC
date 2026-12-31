@@ -25,6 +25,7 @@ class ASCENDFC_API AAscendPlayerCharacter : public ACharacter
     GENERATED_BODY()
 public:
     AAscendPlayerCharacter();
+    virtual void BeginPlay() override;
     virtual void SetupPlayerInputComponent(UInputComponent* Input) override;
     virtual void Tick(float DeltaSeconds) override;
     class AAscendBall* GetDribbledBall() const;
@@ -33,12 +34,17 @@ public:
     float GetLowPose() const { return LowPose; }
     float GetSprintPose() const { return SprintPose; }
     FVector GetDribbleHeading() const;
+    static FVector CalculatePracticeShotVelocity(const FVector& Direction);
+    static float CalculateBroadcastArmLength(float BallSeparation, float BaseDistance);
 protected:
     TWeakObjectPtr<class AAscendBall> ControlledBall;
     void MoveForward(float Value);
     void MoveRight(float Value);
     void SetSlowControl(float Value);
     void SetSprint(float Value);
+    void Shoot();
+    void ResetPractice();
+    void UpdateShot();
     void UpdateMovementSpeed();
     FVector GetMovementIntent() const;
     void UpdateDribbleTurn(float Delta);
@@ -54,6 +60,11 @@ protected:
     UPROPERTY(EditAnywhere, Category="Football|Movement") float SprintSpeed=650.f;
     UPROPERTY(EditAnywhere, Category="Football|Movement") float SlowSpeed=220.f;
     FAscendDribbleTurn Turn;
+    TWeakObjectPtr<class AAscendBall> ShotBall;
+    FTransform PracticeSpawnTransform;
+    FVector ShotDirection=FVector::ForwardVector;
+    double ShotStartedAt=-10.0;
+    bool bShotInProgress=false, bShotStruck=false;
     float ForwardInput=0.f, RightInput=0.f, SlowAmount=0.f, SprintAmount=0.f;
     float LowPose=0.f, SprintPose=0.f, SmoothedSpeed=0.f, SmoothedDirection=0.f;
     bool bLocomotionStarted=false, bCameraFocusInitialized=false;

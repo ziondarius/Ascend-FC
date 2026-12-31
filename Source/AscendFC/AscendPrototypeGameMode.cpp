@@ -2,6 +2,9 @@
 #include "AscendBall.h"
 #include "AscendFootballPitch.h"
 #include "AscendPlayerCharacter.h"
+#include "Engine/Canvas.h"
+#include "Engine/Engine.h"
+#include "EngineUtils.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 
@@ -9,11 +12,43 @@ void AAscendTestHUD::DrawHUD()
 {
     Super::DrawHUD();
 #if !UE_BUILD_SHIPPING
+    if(!Canvas||!GetWorld())return;
     const FString Label = TEXT("AFC TEST VERSION ") TEXT(AFC_TEST_VERSION);
-    float Width = 0.f, Height = 0.f;
-    GetTextSize(Label, Width, Height, nullptr, 1.2f);
-    DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.75f), 12.f, 12.f, Width + 20.f, Height + 12.f);
-    DrawText(Label, FLinearColor::White, 22.f, 18.f, nullptr, 1.2f);
+    const float Scale=FMath::Clamp(Canvas->SizeY/720.f,0.75f,1.6f);
+    const float Margin=20.f*Scale;
+    UFont* Font=GEngine->GetMediumFont();
+    const FLinearColor Dark(0.012f,0.024f,0.020f,0.88f),Mint(0.55f,1.f,0.75f);
+    float Width=0.f,Height=0.f;
+    GetTextSize(Label,Width,Height,Font,Scale*0.85f);
+    DrawRect(Dark,Margin,Margin,Width+20.f*Scale,Height+12.f*Scale);
+    DrawText(Label,FLinearColor::White,Margin+10.f*Scale,Margin+6.f*Scale,Font,Scale*0.85f);
+
+    int32 Goals=0;double LastGoal=-100.0;
+    for(TActorIterator<AAscendFootballPitch> It(GetWorld());It;++It)
+    {
+        Goals+=It->GetGoalCount();LastGoal=FMath::Max(LastGoal,It->GetLastGoalTime());
+    }
+    const float ScoreY=Margin+Height+22.f*Scale;
+    DrawRect(Dark,Margin,ScoreY,154.f*Scale,34.f*Scale);
+    DrawRect(Mint,Margin,ScoreY,3.f*Scale,34.f*Scale);
+    DrawText(FString::Printf(TEXT("GOALS  %d"),Goals),FLinearColor::White,
+        Margin+12.f*Scale,ScoreY+7.f*Scale,Font,Scale);
+
+    const FString Controls=TEXT("E / X  Shoot     R / Menu  Reset");
+    float ControlsW=0.f,ControlsH=0.f;
+    GetTextSize(Controls,ControlsW,ControlsH,Font,Scale*0.9f);
+    const float ControlsY=Canvas->SizeY-Margin-ControlsH-12.f*Scale;
+    DrawRect(Dark,Margin,ControlsY,ControlsW+16.f*Scale,ControlsH+8.f*Scale);
+    DrawText(Controls,FLinearColor::White,Margin+8.f*Scale,ControlsY+4.f*Scale,Font,Scale*0.9f);
+
+    if(GetWorld()->GetTimeSeconds()-LastGoal<1.4)
+    {
+        float GoalW=0.f,GoalH=0.f;
+        GetTextSize(TEXT("GOAL"),GoalW,GoalH,Font,Scale*1.7f);
+        const float X=(Canvas->SizeX-GoalW)*0.5f,Y=Canvas->SizeY*0.14f;
+        DrawRect(Dark,X-20.f*Scale,Y-6.f*Scale,GoalW+40.f*Scale,GoalH+12.f*Scale);
+        DrawText(TEXT("GOAL"),Mint,X,Y,Font,Scale*1.7f);
+    }
 #endif
 }
 

@@ -15,7 +15,28 @@ workflows:
     instructions: AGENTS.md
     command: 'python3 agent/finish.py "Commit subject"'
     policy: 'For every completed change, including code and setup, stage intended edits and immediately run the workflow unless explicitly instructed otherwise. Applies to Zion and Zander.'
-    readiness: 'Bump once, clean and compile the editor, verify only the latest module and embedded version remain, commit, push to the current GitHub branch and confirm a clean synchronized checkout. Never report ready on failure.'
+    readiness: 'Bump once, clean and compile the editor with the platform-appropriate toolchain, verify only the latest module and embedded version remain, commit, push to the current GitHub branch and confirm a clean synchronized checkout. Never report ready on failure.'
+  collaboration:
+    source_control:
+      provider: GitHub
+      remote: 'https://github.com/ziondarius/Ascend-FC.git'
+      rules:
+        - Keep main as the stable integration branch; use a task-specific branch for each feature or fix.
+        - Fetch before starting work and inspect the current branch, upstream, and worktree status.
+        - Never overwrite, discard, or silently absorb another collaborator's uncommitted work.
+        - Push task branches and use pull requests for review and integration; do not force-push shared branches.
+        - Keep commits focused and include the required test-version bump with each project-changing commit.
+        - Put the commit hash and test-version label in test/build reports so both collaborators can identify the exact tested state.
+    cross_platform:
+      engine_version: 'Unreal Engine 5.9; both collaborators should use the same engine and compatible plugins.'
+      rules:
+        - Share tracked project source, configuration, and required assets through GitHub, not cloud-folder synchronization of the live project.
+        - Do not commit machine-specific generated build output, editor caches, or local settings unless explicitly required by the project.
+        - Treat Unreal binary assets as difficult to merge; coordinate concurrent edits and use Git LFS for suitable large binary assets as the repository policy requires.
+        - Implement finish/build automation for both macOS and Windows using each platform's Unreal toolchain while keeping versioning and validation semantics the same.
+        - Report which platform and engine installation performed a build; do not claim cross-platform readiness unless each supported platform has been built and checked.
+      current_build_workflow: 'agent/finish.py selects the host platform Unreal 5.9 toolchain and supports clean editor builds on macOS and Windows; a build on one host does not establish cross-platform readiness.'
+
 information_sources:
   - name: Local project files
     kind: Unreal Engine project source, configuration, and assets
@@ -43,9 +64,11 @@ project_facts:
   primary_language: C++
   platform_evidence: 'A Mac Xcode workspace is present; supported targets should be verified from project configuration.'
   branch_source: git branch --show-current
-  current_focus: 'Gameplay prototype including pitch, player movement, ball control, and dribbling. User says basic dribbling is good enough for now; do not treat it as finished or perfect.'
+
+  current_focus: 'Gameplay prototype with pitch, player movement, ball control and dribbling, plus selected migration work for shooting, goals and nets, HUD framing, practice reset and gameplay checks. Keep Zion’s movement, dribbling and animation systems; basic dribbling is good enough for now but not finished or perfect.'
   important_files:
     - Source/AscendFC/AscendPlayerCharacter.cpp
+    - Source/AscendFC/AscendPracticeTests.cpp
     - Source/AscendFC/AscendBall.cpp
     - Source/AscendFC/AscendFootballPitch.cpp
     - Source/AscendFC/AscendDribbleAnimInstance.cpp
