@@ -16,6 +16,12 @@ workflows:
     command: 'python3 agent/finish.py "Commit subject"'
     policy: 'For every completed change, including code and setup, stage intended edits and immediately run the workflow unless explicitly instructed otherwise. Applies to Zion and Zander.'
     readiness: 'Bump once, clean and compile the editor with the platform-appropriate toolchain, verify only the latest module and embedded version remain, commit, push to the current GitHub branch and confirm a clean synchronized checkout. Never report ready on failure.'
+    post_push_status:
+      destination: '#zi-za-afc in the Zod Academy Slack workspace'
+      mention: '@Zion'
+      when: 'After each successful GitHub push for a code, project, configuration, context, setup, or guidance change; do not announce an unpushed or failed change as available.'
+      include: 'Short change summary, project test version, branch, commit hash, platform and Unreal 5.9 build result, plus the exact branch/version/hash Zion should check out. State if a platform or visual check was not performed.'
+      delivery: 'Use the connected Slack integration and post the status in the channel. If Slack delivery is unavailable or fails, report that clearly; do not claim notification was sent.'
   collaboration:
     source_control:
       provider: GitHub
@@ -36,6 +42,17 @@ workflows:
         - Implement finish/build automation for both macOS and Windows using each platform's Unreal toolchain while keeping versioning and validation semantics the same.
         - Report which platform and engine installation performed a build; do not claim cross-platform readiness unless each supported platform has been built and checked.
       current_build_workflow: 'agent/finish.py selects the host platform Unreal 5.9 toolchain and supports clean editor builds on macOS and Windows; a build on one host does not establish cross-platform readiness.'
+      shared_testing:
+        source_of_truth: 'The agreed GitHub branch tip is the shared source version. Config/AscendVersion.txt is the human-readable test label; report both the label and commit hash.'
+        local_checkout: 'Each collaborator uses a local Git checkout of the same repository and the same agreed branch. Do not run the live project from a Dropbox/OneDrive-synchronized folder; use GitHub to share changes and Git LFS for tracked large assets.'
+        prerequisites: 'Install Unreal Engine 5.9 with the project-required components/plugins on the machine. If the launcher cannot find the installation, set AFC_UE_ROOT to the Unreal Engine 5.9 install directory.'
+        platform_launchers:
+          windows: 'From the project root, run Play Ascend FC.cmd (or its desktop shortcut). It uses the local Windows/Win64 Unreal 5.9 toolchain.'
+          macos: 'From the project root, run Play Ascend FC.command. It uses the local macOS Unreal 5.9 toolchain.'
+        launcher_behavior: 'The platform launchers call agent/play.py. It requires a clean checkout tracking origin/<current branch>, fetches and fast-forwards to that branch only, pulls Git LFS assets, builds when the local editor build is absent or stale, verifies the checkout still matches GitHub, then starts the game. It does not change the branch or bump the version.'
+        before_launch: 'Save work, commit and push it, close the AscendFC Unreal Editor, and make sure both collaborators agreed on the same branch. The launcher stops rather than overwrite local changes or divergent commits, or build while the AscendFC editor is open.'
+        confirm_same_build: 'Read the launcher output and in-game version label. Both collaborators should report the same branch, Config/AscendVersion.txt value, and Git commit hash. Windows and macOS compile separate local binaries; do not copy binaries between machines. The same Git commit and version label identify the same source state.'
+        verified_status: 'The launcher/build flow is implemented for Windows and macOS. Record build verification separately per host platform; success on one platform does not verify the other.'
 
 information_sources:
   - name: Local project files
