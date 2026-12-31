@@ -10,7 +10,12 @@ shared:
   status: unanswered
   location: null
 contexts: []
-workflows: {}
+workflows:
+  finish_iteration:
+    instructions: AGENTS.md
+    command: 'python3 agent/finish.py "Commit subject"'
+    policy: 'For every completed change, including code and setup, stage intended edits and immediately run the workflow unless explicitly instructed otherwise. Applies to Zion and Zander.'
+    readiness: 'Bump once, clean and compile the editor, verify only the latest module and embedded version remain, commit, push to the current GitHub branch and confirm a clean synchronized checkout. Never report ready on failure.'
 information_sources:
   - name: Local project files
     kind: Unreal Engine project source, configuration, and assets
@@ -32,12 +37,12 @@ project_facts:
     file: Config/AscendVersion.txt
     format: 0.1.N
     commit_policy: 'Increment N by one for every project commit, regardless of author; include the bump with the code/content commit. A version-only commit is exempt.'
-    display: 'Startup overlay in the top-left of the Unreal game window.'
+    display: 'Persistent top-left prototype HUD during non-shipping play, compiled from the version file.'
   engine_association: '5.9'
   module: AscendFC
   primary_language: C++
   platform_evidence: 'A Mac Xcode workspace is present; supported targets should be verified from project configuration.'
-  current_branch: graphics
+  branch_source: git branch --show-current
   current_focus: 'Gameplay prototype including pitch, player movement, ball control, and dribbling. User says basic dribbling is good enough for now; do not treat it as finished or perfect.'
   important_files:
     - Source/AscendFC/AscendPlayerCharacter.cpp
@@ -49,7 +54,7 @@ project_facts:
 working_preferences:
   - 'Preserve existing Unreal assets and generated folders; avoid broad cleanup.'
   - 'Distinguish verified implementation from proposed design and reported status.'
-  - 'Do not run builds or tests unless asked to verify implementation.'
+  - 'Clean rebuilds and version checks are required by default. Run additional tests when requested.'
   - 'For Slack requests involving a channel, use the zi-za-afc channel in the Zod Academy workspace. The collaborator is Zander (not Xander); Slack messages intended for the collaborator should go to Zander, and messages from Zander may be addressed to Zion. Confirm the exact message content when it is not provided.'
   - 'Whenever any project context, AGENTS.md, setup, or other setup-folder files are changed, commit and push those changes to GitHub immediately unless the user explicitly says otherwise.'
 known_gaps:

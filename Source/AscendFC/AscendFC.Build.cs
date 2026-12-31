@@ -2,6 +2,7 @@
 // Use of this file is governed by the Unreal Engine End User License Agreement in LICENSE.txt (https://www.unrealengine.com/eula), unless a custom license from Epic governs your use.
 
 using UnrealBuildTool;
+using System.IO;
 
 public class AscendFC : ModuleRules
 {
@@ -13,7 +14,12 @@ public class AscendFC : ModuleRules
 
 		PrivateDependencyModuleNames.AddRange(new string[] { "ProceduralMeshComponent", "AnimationCore", "Json" });
 		RuntimeDependencies.Add("$(ProjectDir)/Controller-Mappings.json", StagedFileType.UFS);
-		RuntimeDependencies.Add("$(ProjectDir)/Config/AscendVersion.txt", StagedFileType.UFS);
+		string versionFile = Path.GetFullPath(Path.Combine(ModuleDirectory, "../../Config/AscendVersion.txt"));
+		ExternalDependencies.Add(versionFile);
+		string version = File.ReadAllText(versionFile).Trim();
+		if (!System.Text.RegularExpressions.Regex.IsMatch(version, @"^0\.1\.[0-9]+$"))
+			throw new BuildException("Invalid Ascend FC test version");
+		PrivateDefinitions.Add($"AFC_TEST_VERSION=\"{version}\"");
 
 		// Uncomment if you are using Slate UI
 		// PrivateDependencyModuleNames.AddRange(new string[] { "Slate", "SlateCore" });
