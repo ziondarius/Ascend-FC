@@ -1,0 +1,49 @@
+metadata:
+  project: Ascend FC
+  version: '0.1.0'
+  last_updated: '2026-12-31'
+  setup_status: incomplete
+  purpose: 'Project navigation for future AI work. Unanswered and proposed fields are not project facts.'
+setup:
+  intake: agent/intake/PROJECT_SETUP.md
+shared:
+  status: unanswered
+  location: null
+contexts: []
+workflows: {}
+information_sources:
+  - name: Local project files
+    kind: Unreal Engine project source, configuration, and assets
+    location: '.'
+    access: Local workspace files
+    authority: Primary source for current implementation; verify claims against files.
+    update_frequency: As the project changes
+    sensitivity: 'Do not copy credentials or sensitive material into general context.'
+    raw_content: Remains in place; inspect only what the current task needs.
+    verification_status: verified
+source_roots:
+  - Source/
+  - Config/
+  - Content/
+  - Build/
+  - AscendFC.uproject
+project_facts:
+  engine_association: '5.9'
+  module: AscendFC
+  primary_language: C++
+  platform_evidence: 'A Mac Xcode workspace is present; supported targets should be verified from project configuration.'
+  current_branch: graphics
+  current_focus: 'Gameplay prototype including pitch, player movement, ball control, and dribbling. User says basic dribbling is good enough for now; do not treat it as finished or perfect.'
+  important_files:
+    - Source/AscendFC/AscendPlayerCharacter.cpp
+    - Source/AscendFC/AscendBall.cpp
+    - Source/AscendFC/AscendFootballPitch.cpp
+    - Source/AscendFC/AscendDribbleAnimInstance.cpp
+    - Controller-Mappings.json
+    - Controller-Layout-v2.html
+working_preferences:
+  - 'Preserve existing Unreal assets and generated folders; avoid broad cleanup.'
+  - 'Distinguish verified implementation from proposed design and reported status.'
+  - 'Do not run builds or tests unless asked to verify implementation.'
+known_gaps:
+  - 'User has not yet confirmed the project purpose, priorities, authoritative external sources, or reusable-guidance ownership.'
