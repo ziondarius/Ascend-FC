@@ -25,6 +25,7 @@ AAscendBall::AAscendBall()
     SetRootComponent(Collision);
     Collision->InitSphereRadius(BallRadius);
     Collision->SetCollisionProfileName(TEXT("PhysicsActor"));
+    Collision->SetGenerateOverlapEvents(true);
     Collision->SetSimulatePhysics(true);
     Collision->SetNotifyRigidBodyCollision(true);
     Collision->BodyInstance.bUseCCD=true;
@@ -202,6 +203,20 @@ void AAscendBall::KickAway(FVector VelocityChange)
     Collision->AddImpulse(VelocityChange,NAME_None,true);
 }
 
+void AAscendBall::ResetToLocation(const FVector& Location)
+{
+    if(IsDribbled())EndDribble();
+    RecaptureCooldown=0.8f;
+    ControlledVelocity=FVector::ZeroVector;
+    FrontLead=0.f;SideOffset=0.f;
+    Collision->SetCollisionResponseToChannel(ECC_Pawn,ECR_Overlap);
+    Collision->SetSimulatePhysics(true);
+    SetActorLocation(Location,false,nullptr,ETeleportType::TeleportPhysics);
+    Collision->SetPhysicsLinearVelocity(FVector::ZeroVector);
+    Collision->SetPhysicsAngularVelocityInRadians(FVector::ZeroVector);
+    Collision->WakeAllRigidBodies();
+}
+
 void AAscendBall::HandlePlayerOverlap(UPrimitiveComponent*,AActor* OtherActor,UPrimitiveComponent*,int32,bool,const FHitResult&)
 {
     if(IsDribbled()&&OtherActor!=DribblingPlayer.Get()&&Cast<ACharacter>(OtherActor))EndDribble();
@@ -284,9 +299,13 @@ void AAscendBall::Tick(float DeltaSeconds)
         const float PullRadius=FMath::Lerp(Turn.BallStartRadius,FMath::Max(24.f,Turn.BallStartRadius-28.f),
             FMath::SmoothStep(0.f,0.25f,Turn.Progress));
         const float SharpRadius=FMath::Lerp(PullRadius,40.f+Speed*0.045f,Release);
-        Target=PlayerPos+FMath::Lerp(SweepOffset,PullDirection*SharpRadius,Turn.Sharpness);
-        FrontLead=FVector::DotProduct(Flat(Target-PlayerPos),Facing);
-        SideOffset=FVector::DotProduct(Flat(Target-PlayerPos),Right);
+        const FVector DesiredOffset=FMath::Lerp(SweepOffset,PullDirection*SharpRadius,Turn.Sharpness);
+        // Follow the sweep in the body's frame so retargeting cannot snap the ball
+        // across the feet as the player pivots.
+        const float Follow=1.f-FMath::Exp(-28.f*DeltaSeconds);
+        FrontLead=FMath::Lerp(FrontLead,static_cast<float>(FVector::DotProduct(DesiredOffset,Facing)),Follow);
+        SideOffset=FMath::Lerp(SideOffset,static_cast<float>(FVector::DotProduct(DesiredOffset,Right)),Follow);
+        Target=PlayerPos+Facing*FrontLead+Right*SideOffset;
     }
     else
     {

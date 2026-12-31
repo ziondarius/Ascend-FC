@@ -14,6 +14,9 @@ struct FAscendDribbleTurn
     float Elapsed=0.f, Duration=0.2f, Sharpness=0.f, LastBodyAngle=0.f;
     float BallStartAngle=0.f, BallStartRadius=0.f;
     FVector EntryVelocity=FVector::ZeroVector, PivotOffset=FVector::ZeroVector;
+    FVector PlantLocation=FVector::ZeroVector;
+    FQuat PlantRotation=FQuat::Identity;
+    bool bPlantLeft=false;
 };
 
 UCLASS()

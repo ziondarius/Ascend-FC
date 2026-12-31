@@ -15,6 +15,7 @@ public:
     void BeginDribble(class ACharacter* Player);
     void EndDribble();
     void KickAway(FVector VelocityChange);
+    void ResetToLocation(const FVector& Location);
     bool IsDribbled() const { return DribblingPlayer.IsValid(); }
     bool IsDribbledBy(const ACharacter* Player) const { return DribblingPlayer.Get()==Player; }
     bool CanBeDribbled() const { return !IsDribbled()&&RecaptureCooldown<=0.f; }

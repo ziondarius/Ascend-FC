@@ -159,12 +159,21 @@ void AAscendPlayerCharacter::StartBallSweep(FVector BallPosition)
         FVector::DotProduct(Turn.StartFacing,Offset));
     Turn.Sharpness=FMath::SmoothStep(FMath::DegreesToRadians(65.f),FMath::DegreesToRadians(125.f),FMath::Abs(Turn.Angle));
     const float Size=FMath::Clamp(FMath::Abs(Turn.Angle)/PI,0.f,1.f);
-    Turn.Duration=FMath::Lerp(0.13f,0.38f,FMath::SmoothStep(0.12f,1.f,Size));
+    Turn.Duration=FMath::Lerp(0.16f,0.43f,FMath::SmoothStep(0.10f,1.f,Size));
     Turn.EntryVelocity=FVector(GetVelocity().X,GetVelocity().Y,0);
-    const FName PlantFoot=Turn.Angle>=0.f?TEXT("ball_r"):TEXT("ball_l");
-    FVector PlantOffset=GetMesh()->GetSocketLocation(PlantFoot)-GetActorLocation();
+    // Push off the outside foot, keeping its contact point in world space.
+    Turn.bPlantLeft=Turn.Angle>=0.f;
+    const FName PlantFoot=Turn.bPlantLeft?TEXT("foot_l"):TEXT("foot_r");
+    const FTransform Plant=GetMesh()->GetSocketTransform(PlantFoot,RTS_World);
+    Turn.PlantLocation=Plant.GetLocation();Turn.PlantRotation=Plant.GetRotation();
+    FHitResult Ground;
+    FCollisionQueryParams Params(SCENE_QUERY_STAT(DribblePlant),false,this);
+    if(GetWorld()->LineTraceSingleByChannel(Ground,Turn.PlantLocation+FVector(0,0,20),
+        Turn.PlantLocation-FVector(0,0,65),ECC_Visibility,Params))
+        Turn.PlantLocation.Z=Ground.ImpactPoint.Z+8.f;
+    FVector PlantOffset=Turn.PlantLocation-GetActorLocation();
     PlantOffset.Z=0.f;
-    Turn.PivotOffset=PlantOffset.GetClampedToMaxSize(16.f)*Turn.Sharpness;
+    Turn.PivotOffset=PlantOffset.GetClampedToMaxSize(14.f)*Turn.Sharpness;
     Turn.Elapsed=0.f;Turn.Progress=0.f;Turn.BodyProgress=0.f;Turn.LastBodyAngle=0.f;
     Turn.Phase=EAscendTurnPhase::Sweeping;
 }
@@ -194,16 +203,26 @@ void AAscendPlayerCharacter::UpdateDribbleTurn(float Delta)
         {
             const float RawTarget=FMath::Atan2(FVector::CrossProduct(Turn.StartFacing,Desired).Z,
                 FVector::DotProduct(Turn.StartFacing,Desired));
-            Turn.TargetAngle+=FMath::UnwindRadians(RawTarget-Turn.TargetAngle);
-            Turn.TargetAngle=FMath::Clamp(Turn.TargetAngle,-FMath::DegreesToRadians(200.f),FMath::DegreesToRadians(200.f));
-            Turn.Angle=FMath::FInterpConstantTo(Turn.Angle,Turn.TargetAngle,Delta,FMath::DegreesToRadians(900.f));
+            const float Candidate=Turn.TargetAngle+FMath::UnwindRadians(RawTarget-Turn.TargetAngle);
+            // Finish this plant before changing the turning side. A new input
+            // can start the next plant without reversing the planted leg.
+            const float Sign=Turn.Angle>=0.f?1.f:-1.f;
+            if(Sign*Candidate>FMath::DegreesToRadians(20.f))
+                Turn.TargetAngle=Sign*FMath::Min(Sign*Candidate,FMath::DegreesToRadians(195.f));
+            Turn.Angle=FMath::FInterpTo(Turn.Angle,Turn.TargetAngle,Delta,18.f);
         }
         Turn.Elapsed+=Delta;
         const float Time=FMath::Clamp(Turn.Elapsed/Turn.Duration,0.f,1.f);
-        Turn.Progress=FMath::SmoothStep(0.f,1.f,Time);
-        const float BodyDelay=FMath::Lerp(0.18f,0.20f,Turn.Sharpness);
-        const float BodyEnd=FMath::Lerp(1.f,0.94f,Turn.Sharpness);
-        Turn.BodyProgress=FMath::SmoothStep(BodyDelay,BodyEnd,Turn.Progress);
+        // A single quintic curve gives the sweep and body zero acceleration
+        // at their endpoints. Avoid stacking easing curves around the pivot.
+        const auto Ease=[](float T)
+        {
+            T=FMath::Clamp(T,0.f,1.f);
+            return T*T*T*(T*(T*6.f-15.f)+10.f);
+        };
+        Turn.Progress=Ease(Time);
+        const float BodyDelay=FMath::Lerp(0.04f,0.14f,Turn.Sharpness);
+        Turn.BodyProgress=Ease((Time-BodyDelay)/(1.f-BodyDelay));
         const float BodyAngle=Turn.Angle*Turn.BodyProgress;
         const FVector FacingNow=FQuat(FVector::UpVector,BodyAngle).RotateVector(Turn.StartFacing);
         SetActorRotation(FRotator(0,FacingNow.Rotation().Yaw,0));
@@ -215,15 +234,16 @@ void AAscendPlayerCharacter::UpdateDribbleTurn(float Delta)
         // Brake into a sharp pivot, then accelerate in the new direction.
         if(Turn.Sharpness>0.f)
         {
-            const float Brake=1.f-Turn.Sharpness*FMath::SmoothStep(0.f,0.30f,Time);
-            if(Time<0.30f)
+            const float Brake=1.f-Turn.Sharpness*Ease(Time/0.32f);
+            if(Time<0.88f)
             {
                 const FVector Planar(Movement->Velocity.X,Movement->Velocity.Y,0);
-                const float Limit=Turn.EntryVelocity.Size2D()*Brake;
+                const float Limit=FMath::Lerp(Turn.EntryVelocity.Size2D()*Brake,
+                    FMath::Max(Movement->MaxWalkSpeed,Turn.EntryVelocity.Size2D()),Ease((Time-0.32f)/0.56f));
                 const FVector Limited=Planar.GetClampedToMaxSize(Limit);
                 Movement->Velocity.X=Limited.X;Movement->Velocity.Y=Limited.Y;
             }
-            MoveScale=FMath::Lerp(1.f,FMath::SmoothStep(0.42f,0.92f,Time),Turn.Sharpness);
+            MoveScale=FMath::Lerp(1.f,Ease((Time-0.32f)/0.60f),Turn.Sharpness);
         }
         if(Time>=1.f&&FMath::Abs(Turn.TargetAngle-Turn.Angle)<FMath::DegreesToRadians(1.f))
             Turn=FAscendDribbleTurn();
