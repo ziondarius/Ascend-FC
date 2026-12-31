@@ -13,6 +13,7 @@ public class AscendFC : ModuleRules
 
 		PrivateDependencyModuleNames.AddRange(new string[] { "ProceduralMeshComponent", "AnimationCore", "Json" });
 		RuntimeDependencies.Add("$(ProjectDir)/Controller-Mappings.json", StagedFileType.UFS);
+		RuntimeDependencies.Add("$(ProjectDir)/Config/AscendVersion.txt", StagedFileType.UFS);
 
 		// Uncomment if you are using Slate UI
 		// PrivateDependencyModuleNames.AddRange(new string[] { "Slate", "SlateCore" });
