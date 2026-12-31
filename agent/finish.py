@@ -1,4 +1,5 @@
 """Clean-build, version, commit, and publish a staged Ascend FC iteration."""
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -35,8 +36,7 @@ def check_workspace():
             "Review untracked files; stage only intended changes.")
 
 
-def rebuild(version):
-    target_platform, binary_dir, module_name, module_glob = platform_build()
+def engine_root():
     candidates = []
     if os.environ.get("AFC_UE_ROOT"):
         candidates.append(Path(os.environ["AFC_UE_ROOT"]))
@@ -51,18 +51,28 @@ def rebuild(version):
                    if (candidate / "Engine/Build/BatchFiles/Build.bat").is_file()
                    or (candidate / "Engine/Build/BatchFiles/Mac/Build.sh").is_file()), None)
     require(engine is not None, "Set AFC_UE_ROOT to the Unreal 5.9 installation.")
-    build = engine / ("Engine/Build/BatchFiles/Build.bat" if sys.platform == "win32"
-                      else "Engine/Build/BatchFiles/Mac/Build.sh")
-    require(build.is_file(), "The platform-specific Unreal build tool was not found.")
+    return engine.resolve()
+
+
+def require_closed_editor():
     if sys.platform == "win32":
         powershell = ("$ErrorActionPreference = 'Stop'; try { "
-                      "$match = Get-CimInstance Win32_Process -Filter \"Name = 'UnrealEditor.exe'\" "
+                      "$match = Get-CimInstance Win32_Process -Filter \"Name LIKE 'UnrealEditor%.exe'\" "
                       "| Where-Object { $_.CommandLine -and $_.CommandLine -match '(?i)AscendFC\\.uproject' }; "
                       "if ($match) { exit 0 } else { exit 1 } } catch { exit 2 }")
         session = subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", powershell], check=False)
     else:
         session = subprocess.run(["pgrep", "-if", r"UnrealEditor.*AscendFC"], check=False)
     require(session.returncode == 1, "Save and close the Ascend FC editor before rebuilding.")
+
+
+def rebuild(version, tree):
+    target_platform, binary_dir, module_name, module_glob = platform_build()
+    engine = engine_root()
+    build = engine / ("Engine/Build/BatchFiles/Build.bat" if sys.platform == "win32"
+                      else "Engine/Build/BatchFiles/Mac/Build.sh")
+    require(build.is_file(), "The platform-specific Unreal build tool was not found.")
+    require_closed_editor()
     args = ["AscendFCEditor", target_platform, "Development",
             "-Project=" + str(ROOT / "AscendFC.uproject"), "-WaitMutex", "-NoHotReloadFromIDE"]
     if sys.platform == "win32":
@@ -78,16 +88,41 @@ def rebuild(version):
         if re.fullmatch(r"(?:UnrealEditor-AscendFC|libUnrealEditor-AscendFC)(?:-\d+)?\.(?:dll|dylib)", path.name):
             path.unlink()
     run_build([])
+    signature = module_signature(version)
+    require(signature, "Expected one current editor module with the matching HUD label.")
+    require(git("write-tree") == tree and not git("diff", "--name-only"),
+            "Project changed during rebuild.")
+    (binary_dir / "AscendFC.build").write_text(tree + " " + signature)
+
+
+def module_signature(version):
+    _, binary_dir, module_name, module_glob = platform_build()
     module = binary_dir / module_name
-    manifest = json.loads((binary_dir / "UnrealEditor.modules").read_text())
-    generated = sorted(path for path in binary_dir.glob(module_glob)
-                       if re.fullmatch(r"(?:UnrealEditor-AscendFC|libUnrealEditor-AscendFC)(?:-\d+)?\.(?:dll|dylib)", path.name))
-    require(manifest["Modules"]["AscendFC"] == module.name and generated == [module],
-            "Expected exactly one current editor module.")
+    manifest_path = binary_dir / "UnrealEditor.modules"
+    if not manifest_path.is_file() or list(binary_dir.glob(module_glob)) != [module]:
+        return None
+    manifest = json.loads(manifest_path.read_text())
+    if manifest["Modules"].get("AscendFC") != module.name:
+        return None
     label = "AFC TEST VERSION " + version
     data = module.read_bytes()
-    require(any(label.encode(enc) in data for enc in ("utf-16-le", "utf-32-le", "utf-8")),
-            "Rebuilt module does not contain the expected HUD label.")
+    if any(label.encode(enc) in data for enc in ("utf-16-le", "utf-32-le", "utf-8")):
+        return hashlib.sha256(data).hexdigest()
+
+
+def sync_titles(previous, version):
+    for path, prefixes in [
+        (Path("Config/DefaultGame.ini"), ["ProjectVersion=", "ProjectDisplayedTitle=Ascend FC v"]),
+        (Path("Config/DefaultEditorPerProjectUserSettings.ini"), ["ProjectNameWatermarkPrefix=v"]),
+    ]:
+        content = path.read_text(encoding="utf-8")
+        for prefix in prefixes:
+            pattern = "^" + re.escape(prefix) + r"(0\.1\.\d+)$"
+            matches = re.findall(pattern, content, re.MULTILINE)
+            require(matches in ([previous], [version]), f"Review {prefix} in {path}.")
+            content = re.sub(pattern, prefix + version, content, flags=re.MULTILINE)
+        path.write_text(content, encoding="utf-8")
+        git("add", "--", path.as_posix())
 
 
 def main():
@@ -107,11 +142,12 @@ def main():
     require(re.fullmatch(r"0\.1\.\d+", previous), "Invalid committed version.")
     version = "0.1." + str(int(previous.split(".")[-1]) + 1)
     require(VERSION.read_text().strip() in (previous, version), "Unexpected version edit.")
+    sync_titles(previous, version)
     VERSION.write_text(version + "\n")
     git("add", "--", VERSION_GIT_PATH)
     git("diff", "--cached", "--check")
     tree = git("write-tree")
-    rebuild(version)
+    rebuild(version, tree)
     check_workspace()
     require(git("write-tree") == tree and git("rev-parse", "HEAD") == head
             and git("branch", "--show-current") == branch, "Checkout changed during build.")
