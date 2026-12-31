@@ -16,7 +16,7 @@
 ## Confirmed decisions and evidence
 
 - User identified the project as Ascend FC and said its basic dribbling is good enough for now. This does not imply dribbling is finished.
-- User requested a `CONTEXT.yaml` in the project root and an `AGENTS.md` that directs future chats to read it first.
+- User requested an `AFC-CONTEXT.yaml` in the project root and an `AGENTS.md` that directs future chats to read it first.
 
 ## Proposed reusable improvements awaiting approval
 

@@ -28,6 +28,11 @@ source_roots:
   - Build/
   - AscendFC.uproject
 project_facts:
+  unreal_test_version:
+    file: Config/AscendVersion.txt
+    format: 0.1.N
+    commit_policy: 'Increment N by one for every project commit, regardless of author; include the bump with the code/content commit. A version-only commit is exempt.'
+    display: 'Startup overlay in the top-left of the Unreal game window.'
   engine_association: '5.9'
   module: AscendFC
   primary_language: C++
@@ -45,5 +50,7 @@ working_preferences:
   - 'Preserve existing Unreal assets and generated folders; avoid broad cleanup.'
   - 'Distinguish verified implementation from proposed design and reported status.'
   - 'Do not run builds or tests unless asked to verify implementation.'
+  - 'For Slack requests involving a channel, use the zi-za-afc channel in the Zod Academy workspace. The collaborator is Zander (not Xander); Slack messages intended for the collaborator should go to Zander, and messages from Zander may be addressed to Zion. Confirm the exact message content when it is not provided.'
+  - 'Whenever any project context, AGENTS.md, setup, or other setup-folder files are changed, commit and push those changes to GitHub immediately unless the user explicitly says otherwise.'
 known_gaps:
   - 'User has not yet confirmed the project purpose, priorities, authoritative external sources, or reusable-guidance ownership.'
