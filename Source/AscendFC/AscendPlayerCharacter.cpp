@@ -103,19 +103,28 @@ AAscendPlayerCharacter::AAscendPlayerCharacter()
     CameraBoom=CreateDefaultSubobject<USpringArmComponent>(TEXT("TacticalCameraBoom"));
     CameraBoom->SetupAttachment(RootComponent);
     CameraBoom->TargetArmLength=TacticalDistance;
-    CameraBoom->SetRelativeRotation(FRotator(TacticalPitch,90,0));
+    CameraBoom->SetRelativeRotation(FRotator(TacticalPitch,-90,0));
     CameraBoom->SetUsingAbsoluteRotation(true);
     CameraBoom->bUsePawnControlRotation=false;
     CameraBoom->bDoCollisionTest=false;
     BroadcastCamera=CreateDefaultSubobject<UCameraComponent>(TEXT("BroadcastCamera"));
     BroadcastCamera->SetupAttachment(CameraBoom);
     BroadcastCamera->FieldOfView=TacticalFOV;
+    BroadcastCamera->bOverrideAspectRatioAxisConstraint=true;
+    BroadcastCamera->SetAspectRatioAxisConstraint(EAspectRatioAxisConstraint::AspectRatio_MaintainYFOV);
 }
 
 void AAscendPlayerCharacter::BeginPlay()
 {
     Super::BeginPlay();
     PracticeSpawnTransform=GetActorTransform();
+}
+
+void AAscendPlayerCharacter::MovePracticeSpawn(const FTransform& Transform)
+{
+    SetActorTransform(Transform,false,nullptr,ETeleportType::ResetPhysics);
+    PracticeSpawnTransform=Transform;
+    bCameraFocusInitialized=false;
 }
 
 void AAscendPlayerCharacter::SetupPlayerInputComponent(UInputComponent* Input)
@@ -391,9 +400,9 @@ void AAscendPlayerCharacter::UpdateLocomotionAnimation(float Delta)
 
 void AAscendPlayerCharacter::UpdateTacticalCamera(float Delta)
 {
-    CameraBoom->SetWorldRotation(FRotator(TacticalPitch,90.f,0.f));
+    CameraBoom->SetWorldRotation(FRotator(TacticalPitch,-90.f,0.f));
     BroadcastCamera->SetFieldOfView(TacticalFOV);
-    FVector Focus=GetActorLocation()-FVector(0,0,55);
+    FVector Focus=GetActorLocation()+FVector(0,-980.f,-45.f);
     Focus+=GetVelocity().GetClampedToMaxSize(650.f)*0.35f;
     float Separation=0.f;
     float Closest=MAX_flt;

@@ -36,6 +36,7 @@ public:
     FVector GetDribbleHeading() const;
     static FVector CalculatePracticeShotVelocity(const FVector& Direction);
     static float CalculateBroadcastArmLength(float BallSeparation, float BaseDistance);
+    void MovePracticeSpawn(const FTransform& Transform);
 protected:
     TWeakObjectPtr<class AAscendBall> ControlledBall;
     void MoveForward(float Value);
@@ -53,9 +54,9 @@ protected:
     UPROPERTY(EditDefaultsOnly, Category="Football|Animation") TObjectPtr<class UBlendSpace> LocomotionBlendSpace;
     UPROPERTY(VisibleAnywhere) TObjectPtr<class USpringArmComponent> CameraBoom;
     UPROPERTY(VisibleAnywhere) TObjectPtr<class UCameraComponent> BroadcastCamera;
-    UPROPERTY(EditAnywhere, Category="Football|Camera") float TacticalDistance=2500.f;
-    UPROPERTY(EditAnywhere, Category="Football|Camera") float TacticalPitch=-55.f;
-    UPROPERTY(EditAnywhere, Category="Football|Camera") float TacticalFOV=52.f;
+    UPROPERTY(EditAnywhere, Category="Football|Camera") float TacticalDistance=4920.f;
+    UPROPERTY(EditAnywhere, Category="Football|Camera") float TacticalPitch=-21.f;
+    UPROPERTY(EditAnywhere, Category="Football|Camera") float TacticalFOV=48.f;
     UPROPERTY(EditAnywhere, Category="Football|Movement") float RunSpeed=420.f;
     UPROPERTY(EditAnywhere, Category="Football|Movement") float SprintSpeed=650.f;
     UPROPERTY(EditAnywhere, Category="Football|Movement") float SlowSpeed=220.f;

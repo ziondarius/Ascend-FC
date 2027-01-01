@@ -3,6 +3,7 @@
 #include "AscendPlayerCharacter.h"
 #include "Components/BoxComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
+#include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "EngineUtils.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -17,12 +18,19 @@ namespace
 AAscendFootballPitch::AAscendFootballPitch()
 {
     Root=CreateDefaultSubobject<USceneComponent>(TEXT("Root"));SetRootComponent(Root);
-    static ConstructorHelpers::FObjectFinder<UStaticMesh> PlaneMesh(TEXT("/Engine/BasicShapes/Plane.Plane"));
     static ConstructorHelpers::FObjectFinder<UStaticMesh> CubeMesh(TEXT("/Engine/BasicShapes/Cube.Cube"));
     static ConstructorHelpers::FObjectFinder<UMaterialInterface> Material(TEXT("/Engine/BasicShapes/BasicShapeMaterial_Inst.BasicShapeMaterial_Inst"));
+    static ConstructorHelpers::FObjectFinder<UMaterialInterface> TurfMaterial(TEXT("/Game/Pitch/M_MatchTurf.M_MatchTurf"));
+    static ConstructorHelpers::FObjectFinder<UStaticMesh> ModernFrame(TEXT("/Game/Goal/FootballGoa_Modern_Fbx_Bar.FootballGoa_Modern_Fbx_Bar"));
+    static ConstructorHelpers::FObjectFinder<UStaticMesh> ModernSupports(TEXT("/Game/Goal/FootballGoa_Modern_Fbx_Case.FootballGoa_Modern_Fbx_Case"));
+    static ConstructorHelpers::FObjectFinder<UStaticMesh> ModernNet(TEXT("/Game/Goal/FootballGoa_Modern_Fbx_Net.FootballGoa_Modern_Fbx_Net"));
+    static ConstructorHelpers::FObjectFinder<UMaterialInterface> FrameMaterial(TEXT("/Game/Goal/M_ModernFrame.M_ModernFrame"));
+    static ConstructorHelpers::FObjectFinder<UMaterialInterface> SupportsMaterial(TEXT("/Game/Goal/M_ModernSupports.M_ModernSupports"));
+    static ConstructorHelpers::FObjectFinder<UMaterialInterface> NetMaterial(TEXT("/Game/Goal/M_ModernNet.M_ModernNet"));
     if(Material.Succeeded())ShapeMaterial=Material.Object;
     Ground=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("PitchSurface"));Ground->SetupAttachment(Root);
-    if(PlaneMesh.Succeeded())Ground->SetStaticMesh(PlaneMesh.Object);
+    if(CubeMesh.Succeeded())Ground->SetStaticMesh(CubeMesh.Object);
+    if(TurfMaterial.Succeeded())Ground->SetMaterial(0,TurfMaterial.Object);
     Ground->SetCollisionProfileName(TEXT("BlockAll"));
     Markings=CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("PitchMarkings"));Markings->SetupAttachment(Root);
     Markings->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -35,6 +43,31 @@ AAscendFootballPitch::AAscendFootballPitch()
     GoalFrame->SetupAttachment(Root);GoalFrame->SetCollisionProfileName(TEXT("BlockAll"));
     GoalNetVisual=CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("GoalNetVisual"));
     GoalNetVisual->SetupAttachment(Root);GoalNetVisual->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    // The imported goals are visual-only; Ascend's posts, net barriers, and scoring remain authoritative.
+    const FName RootNames[] = {TEXT("NegativeImportedGoal"),TEXT("PositiveImportedGoal")};
+    const FName FrameNames[] = {TEXT("NegativeModernFrame"),TEXT("PositiveModernFrame")};
+    const FName SupportNames[] = {TEXT("NegativeModernSupports"),TEXT("PositiveModernSupports")};
+    const FName NetNames[] = {TEXT("NegativeModernNet"),TEXT("PositiveModernNet")};
+    for(int32 Index=0;Index<2;++Index)
+    {
+        USceneComponent* Model=CreateDefaultSubobject<USceneComponent>(RootNames[Index]);
+        Model->SetupAttachment(Root);ImportedGoalRoots.Add(Model);
+        UStaticMeshComponent* Frame=CreateDefaultSubobject<UStaticMeshComponent>(FrameNames[Index]);
+        Frame->SetupAttachment(Model);Frame->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        if(ModernFrame.Succeeded())Frame->SetStaticMesh(ModernFrame.Object);
+        if(FrameMaterial.Succeeded())Frame->SetMaterial(0,FrameMaterial.Object);
+        ImportedGoalFrames.Add(Frame);
+        UStaticMeshComponent* Supports=CreateDefaultSubobject<UStaticMeshComponent>(SupportNames[Index]);
+        Supports->SetupAttachment(Model);Supports->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        if(ModernSupports.Succeeded())Supports->SetStaticMesh(ModernSupports.Object);
+        if(SupportsMaterial.Succeeded())Supports->SetMaterial(0,SupportsMaterial.Object);
+        ImportedGoalSupports.Add(Supports);
+        UStaticMeshComponent* Net=CreateDefaultSubobject<UStaticMeshComponent>(NetNames[Index]);
+        Net->SetupAttachment(Model);Net->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        if(ModernNet.Succeeded())Net->SetStaticMesh(ModernNet.Object);
+        if(NetMaterial.Succeeded())Net->SetMaterial(0,NetMaterial.Object);
+        ImportedGoalNets.Add(Net);
+    }
     if(CubeMesh.Succeeded())
     {
         Markings->SetStaticMesh(CubeMesh.Object);BoundaryAndGoalCollision->SetStaticMesh(CubeMesh.Object);
@@ -92,8 +125,20 @@ void AAscendFootballPitch::BuildPitch()
     GoalNetVisual->ClearInstances();NetCords.Reset();NetPulse[0]=NetPulse[1]=0.f;bNetVisualDirty=false;
     const float L=LengthMeters*CmPerM,W=WidthMeters*CmPerM,X=L*0.5f,Y=W*0.5f;
     const float Runoff=FMath::Max(300.f,RunoffMeters*CmPerM);
-    Ground->SetRelativeLocation(FVector(0,0,-8));
-    Ground->SetRelativeScale3D(FVector((L+2*Runoff)/CmPerM,(W+2*Runoff)/CmPerM,1));
+    // Match the source level's cube scale and elevation; the turf material paints its stripes and lines.
+    Ground->SetRelativeLocation(FVector(0,0,-20));
+    Ground->SetRelativeScale3D(FVector(500,500,0.4f));
+    for(int32 Index=0;Index<ImportedGoalRoots.Num();++Index)
+    {
+        // The ARIAL goal actor has a second, authored model transform beneath its goal-line root.
+        const float End=Index==0?-1.f:1.f;
+        ImportedGoalRoots[Index]->SetRelativeLocation(FVector(End*(X+96.74775f),-End*209.295836f,0));
+        ImportedGoalRoots[Index]->SetRelativeRotation(FRotator(0,Index==0?0.f:180.f,0));
+        ImportedGoalRoots[Index]->SetRelativeScale3D(FVector(0.495f,0.495f,0.485f));
+    }
+    Markings->SetHiddenInGame(true);
+    GoalFrame->SetHiddenInGame(true);
+    GoalNetVisual->SetHiddenInGame(true);
     if(ShapeMaterial)
     {
         auto Color=[this](FLinearColor C)
@@ -102,7 +147,6 @@ void AAscendFootballPitch::BuildPitch()
             M->SetVectorParameterValue(TEXT("Color"),C);M->SetScalarParameterValue(TEXT("Roughness"),0.85f);
             return M;
         };
-        Ground->SetMaterial(0,Color(FLinearColor(0.055f,0.27f,0.075f)));
         Markings->SetMaterial(0,Color(FLinearColor(0.95f,0.95f,0.90f)));
         GoalNetVisual->SetMaterial(0,Color(FLinearColor(0.72f,0.78f,0.73f)));
     }
@@ -223,7 +267,7 @@ void AAscendFootballPitch::ResetBall(AAscendBall* Ball)
 {
     if(!IsValid(Ball))return;
     ScoredBalls.Remove(TWeakObjectPtr<AAscendBall>(Ball));
-    const FVector Kickoff=GetActorTransform().TransformPosition(FVector(260.f,0,-8.f+AAscendBall::Radius+2.f));
+    const FVector Kickoff=GetActorTransform().TransformPosition(FVector(3953.f,10.f,AAscendBall::Radius+2.f));
     Ball->ResetToLocation(Kickoff);
     PreviousBallPositions.Add(TWeakObjectPtr<AAscendBall>(Ball),GetActorTransform().InverseTransformPosition(Kickoff));
 }

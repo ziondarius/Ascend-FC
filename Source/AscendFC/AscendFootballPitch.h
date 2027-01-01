@@ -49,6 +49,10 @@ protected:
     UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> BoundaryAndGoalCollision;
     UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> GoalFrame;
     UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> GoalNetVisual;
+    UPROPERTY(VisibleAnywhere) TArray<TObjectPtr<USceneComponent>> ImportedGoalRoots;
+    UPROPERTY(VisibleAnywhere) TArray<TObjectPtr<UStaticMeshComponent>> ImportedGoalFrames;
+    UPROPERTY(VisibleAnywhere) TArray<TObjectPtr<UStaticMeshComponent>> ImportedGoalSupports;
+    UPROPERTY(VisibleAnywhere) TArray<TObjectPtr<UStaticMeshComponent>> ImportedGoalNets;
     UPROPERTY(VisibleAnywhere) TObjectPtr<UBoxComponent> NegativeGoalZone;
     UPROPERTY(VisibleAnywhere) TObjectPtr<UBoxComponent> PositiveGoalZone;
     UPROPERTY(VisibleAnywhere) TObjectPtr<UBoxComponent> OutOfBoundsZone;

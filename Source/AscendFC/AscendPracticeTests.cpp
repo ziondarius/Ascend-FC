@@ -74,7 +74,7 @@ bool FAFCPracticeMechanicsTest::RunTest(const FString& Parameters)
     Pitch->ResetPractice();
     const FVector ResetLocal=Pitch->GetActorTransform().InverseTransformPosition(Ball->GetActorLocation());
     TestTrue(TEXT("Practice reset returns the ball to the kickoff spot"),
-        ResetLocal.Equals(FVector(260.f,0.f,-8.f+Radius+2.f),2.f));
+        ResetLocal.Equals(FVector(3953.f,10.f,Radius+2.f),2.f));
     TestTrue(TEXT("Practice reset clears the ball velocity"),Ball->GetBallVelocity().IsNearlyZero(1.f));
     TestFalse(TEXT("Practice reset releases the old dribble attachment"),Ball->IsDribbled());
     Pitch->Destroy();Ball->Destroy();Player->Destroy();

@@ -4,6 +4,7 @@
 #include "AscendPlayerCharacter.h"
 #include "Components/LightComponent.h"
 #include "Engine/DirectionalLight.h"
+#include "Components/SkyAtmosphereComponent.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
 #include "EngineUtils.h"
@@ -67,23 +68,35 @@ void AAscendPrototypeGameMode::StartPlay()
 
     // Entry has no daylight of its own. Leave authored lighting alone.
     UWorld* World = GetWorld();
+    if(World->GetNetMode()!=NM_DedicatedServer && !TActorIterator<ASkyAtmosphere>(World))
+    {
+        World->SpawnActor<ASkyAtmosphere>(FVector::ZeroVector,FRotator::ZeroRotator);
+    }
     if (World->GetNetMode() != NM_DedicatedServer && !TActorIterator<ADirectionalLight>(World))
     {
-        if (ADirectionalLight* Sun = World->SpawnActor<ADirectionalLight>(FVector::ZeroVector, FRotator(-52, 40, 0)))
+        if (ADirectionalLight* Sun = World->SpawnActor<ADirectionalLight>(FVector::ZeroVector, FRotator(-52, -35, 0)))
         {
             Sun->GetLightComponent()->SetMobility(EComponentMobility::Movable);
-            Sun->GetLightComponent()->SetIntensity(1.25f);
+            Sun->GetLightComponent()->SetIntensity(3.4f);
         }
     }
 
     GetWorld()->SpawnActor<AAscendFootballPitch>(AAscendFootballPitch::StaticClass(),FVector::ZeroVector,FRotator::ZeroRotator);
-    GetWorld()->SpawnActor<AAscendBall>(AAscendBall::StaticClass(),FVector(260,0,13),FRotator::ZeroRotator);
+    GetWorld()->SpawnActor<AAscendBall>(AAscendBall::StaticClass(),FVector(3953,10,AAscendBall::Radius+2.f),FRotator::ZeroRotator);
     if(APlayerController* PC=GetWorld()->GetFirstPlayerController())
     {
-        if(!PC->GetPawn())
+        const FTransform PracticeStart(FRotator::ZeroRotator,FVector(3900,0,100));
+        if(AAscendPlayerCharacter* ExistingPlayer=Cast<AAscendPlayerCharacter>(PC->GetPawn()))
         {
-            const FVector SpawnAt(0,0,100);
-            if(AAscendPlayerCharacter* Player=GetWorld()->SpawnActor<AAscendPlayerCharacter>(DefaultPawnClass,SpawnAt,FRotator::ZeroRotator))PC->Possess(Player);
+            ExistingPlayer->MovePracticeSpawn(PracticeStart);
+        }
+        else if(!PC->GetPawn())
+        {
+            if(AAscendPlayerCharacter* NewPlayer=GetWorld()->SpawnActor<AAscendPlayerCharacter>(DefaultPawnClass,PracticeStart))
+            {
+                PC->Possess(NewPlayer);
+                NewPlayer->MovePracticeSpawn(PracticeStart);
+            }
         }
     }
 }

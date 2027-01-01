@@ -1,7 +1,7 @@
 metadata:
   project: Ascend FC
   version: '0.1.0'
-  last_updated: '2026-12-31'
+  last_updated: '2027-01-01'
   setup_status: incomplete
   purpose: 'Project navigation for future AI work. Unanswered and proposed fields are not project facts.'
 setup:
@@ -71,7 +71,9 @@ source_roots:
   - Build/
   - AscendFC.uproject
 project_facts:
-  practice_scene: 'The Entry map starts empty. AscendPrototypeGameMode spawns the pitch and ball and adds one movable sun if no directional light exists. Check for a visible pitch, player and ball, not just the HUD. Two equal-priority suns produced an on-screen warning in v0.1.6.'
+  pitch_goal_migration: 'The practice pitch uses the M_MatchTurf material and ryegrass texture copied from the preserved ARIAL_FC project. Both goals use its modern frame, support, and net meshes/materials at the original +/-5250 cm goal lines, including the authored child transform (offset, 180-degree rotation, and approximately half scale). AscendFootballPitch retains Ascend scoring and collision. Practice begins near the positive goal at X=3900 cm, with the source project camera framing and primary sun/sky setup. Verify the visible pitch/goals in-game after each build, including on macOS separately.'
+  preserved_source_project: 'C:/Users/zande/OneDrive/Documents/Unreal Projects/ARIAL_FC remains intact as the user-provided migration source; do not delete it as part of pitch/goal work.'
+  practice_scene: 'The Entry map starts empty. AscendPrototypeGameMode spawns the pitch and ball, plus a sky atmosphere and one movable sun if those are absent. Check for a visible pitch, player, goal, and ball, not just the HUD. Two equal-priority suns produced an on-screen warning in v0.1.6.'
   unreal_test_version:
     file: Config/AscendVersion.txt
     format: 0.1.N
