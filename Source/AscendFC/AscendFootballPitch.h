@@ -23,6 +23,7 @@ class ASCENDFC_API AAscendFootballPitch : public AActor
 public:
     AAscendFootballPitch();
     virtual void OnConstruction(const FTransform& Transform) override;
+    virtual void BeginPlay() override;
     virtual void Tick(float DeltaSeconds) override;
 
     void ResetPractice();
@@ -53,6 +54,7 @@ protected:
     UPROPERTY(VisibleAnywhere) TArray<TObjectPtr<UStaticMeshComponent>> ImportedGoalFrames;
     UPROPERTY(VisibleAnywhere) TArray<TObjectPtr<UStaticMeshComponent>> ImportedGoalSupports;
     UPROPERTY(VisibleAnywhere) TArray<TObjectPtr<UStaticMeshComponent>> ImportedGoalNets;
+    UPROPERTY(Transient) TArray<TObjectPtr<class UTexture2D>> NetDisplacements;
     UPROPERTY(VisibleAnywhere) TObjectPtr<UBoxComponent> NegativeGoalZone;
     UPROPERTY(VisibleAnywhere) TObjectPtr<UBoxComponent> PositiveGoalZone;
     UPROPERTY(VisibleAnywhere) TObjectPtr<UBoxComponent> OutOfBoundsZone;
@@ -73,6 +75,7 @@ protected:
     };
     TArray<FNetCordVisual> NetCords;
     float NetPulse[2] = {0.f,0.f};
+    float NetWaveAge[2] = {0.f,0.f};
     bool bNetVisualDirty = false;
     int32 GoalCount = 0;
     int32 NetHitCount = 0;
@@ -86,6 +89,7 @@ protected:
     void ResetBall(class AAscendBall* Ball);
     void ResetMatchBall(AActor* Player);
     void UpdateGoalNet(float DeltaSeconds);
+    void UploadNetDeformation(int32 GoalIndex);
     UFUNCTION() void HandleBoundaryHit(UPrimitiveComponent* HitComponent, AActor* OtherActor,
         UPrimitiveComponent* OtherComponent, FVector NormalImpulse, const FHitResult& Hit);
 };

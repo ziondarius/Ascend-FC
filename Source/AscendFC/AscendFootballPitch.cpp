@@ -5,7 +5,9 @@
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/Texture2D.h"
 #include "EngineUtils.h"
+#include "Math/Float16Color.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "UObject/ConstructorHelpers.h"
 
@@ -13,6 +15,8 @@ namespace
 {
     constexpr float CmPerM=100.f;
     constexpr float GoalHalf=366.f, GoalDepth=200.f, CrossbarHeight=244.f;
+    constexpr int32 NetTextureColumns=49, NetPanelRows=17, NetTextureRows=4*NetPanelRows;
+    const FUpdateTextureRegion2D NetTextureRegion(0,0,0,0,NetTextureColumns,NetTextureRows);
 }
 
 AAscendFootballPitch::AAscendFootballPitch()
@@ -91,6 +95,30 @@ void AAscendFootballPitch::OnConstruction(const FTransform& Transform)
 {
     Super::OnConstruction(Transform);BuildPitch();
 }
+void AAscendFootballPitch::BeginPlay()
+{
+    Super::BeginPlay();
+    NetDisplacements.SetNum(2);
+    TArray64<uint8> EmptyOffsets;
+    EmptyOffsets.SetNumZeroed(NetTextureColumns*NetTextureRows*sizeof(FFloat16Color));
+    for(int32 Index=0;Index<2;++Index)
+    {
+        UTexture2D* Texture=UTexture2D::CreateTransient(NetTextureColumns,NetTextureRows,PF_FloatRGBA,NAME_None,EmptyOffsets);
+        if(!Texture)continue;
+        Texture->SRGB=false;Texture->NeverStream=true;Texture->Filter=TF_Bilinear;
+        Texture->AddressX=TA_Clamp;Texture->AddressY=TA_Clamp;Texture->UpdateResource();
+        NetDisplacements[Index]=Texture;
+        if(UMaterialInstanceDynamic* Material=ImportedGoalNets[Index]->CreateDynamicMaterialInstance(0))
+        {
+            Material->SetTextureParameterValue(TEXT("NetOffsets"),Texture);
+            const float Sign=Index==0?-1.f:1.f;
+            const FVector Forward=GetActorForwardVector()*Sign,Right=GetActorRightVector()*Sign,Up=GetActorUpVector();
+            Material->SetVectorParameterValue(TEXT("GoalForward"),FLinearColor(Forward.X,Forward.Y,Forward.Z));
+            Material->SetVectorParameterValue(TEXT("GoalRight"),FLinearColor(Right.X,Right.Y,Right.Z));
+            Material->SetVectorParameterValue(TEXT("GoalUp"),FLinearColor(Up.X,Up.Y,Up.Z));
+        }
+    }
+}
 void AAscendFootballPitch::AddMarking(FVector C,FVector S,float Yaw)
 {
     Markings->AddInstance(FTransform(FRotator(0,Yaw,0),C,S/CmPerM));
@@ -122,7 +150,8 @@ void AAscendFootballPitch::AddLineBetween(FVector A,FVector B,float T)
 void AAscendFootballPitch::BuildPitch()
 {
     Markings->ClearInstances();BoundaryAndGoalCollision->ClearInstances();GoalFrame->ClearInstances();
-    GoalNetVisual->ClearInstances();NetCords.Reset();NetPulse[0]=NetPulse[1]=0.f;bNetVisualDirty=false;
+    GoalNetVisual->ClearInstances();NetCords.Reset();NetPulse[0]=NetPulse[1]=0.f;
+    NetWaveAge[0]=NetWaveAge[1]=0.f;bNetVisualDirty=false;
     const float L=LengthMeters*CmPerM,W=WidthMeters*CmPerM,X=L*0.5f,Y=W*0.5f;
     const float Runoff=FMath::Max(300.f,RunoffMeters*CmPerM);
     // Match the source level's cube scale and elevation; the turf material paints its stripes and lines.
@@ -275,6 +304,7 @@ void AAscendFootballPitch::ResetBall(AAscendBall* Ball)
 void AAscendFootballPitch::ResetPractice()
 {
     GoalCount=0;LastGoalTime=-100.0;NetHitCount=0;NetPulse[0]=NetPulse[1]=0.f;
+    NetWaveAge[0]=NetWaveAge[1]=0.f;
     bNetVisualDirty=true;ScoredBalls.Reset();PreviousBallPositions.Reset();OutsidePlayers.Reset();
     for(TActorIterator<AAscendBall> It(GetWorld());It;++It)ResetBall(*It);
 }
@@ -315,6 +345,7 @@ void AAscendFootballPitch::HandleBoundaryHit(UPrimitiveComponent*,AActor* OtherA
     const int32 GoalIndex=P.X<0.f?0:1;
     Ball->ApplyNetImpact();
     NetPulse[GoalIndex]=1.f;
+    NetWaveAge[GoalIndex]=0.f;
     bNetVisualDirty=true;
     ++NetHitCount;
 }
@@ -324,14 +355,41 @@ void AAscendFootballPitch::UpdateGoalNet(float DeltaSeconds)
     NetPulse[0]=FMath::Max(0.f,NetPulse[0]-DeltaSeconds*1.05f);
     NetPulse[1]=FMath::Max(0.f,NetPulse[1]-DeltaSeconds*1.05f);
     if(!bNetVisualDirty)return;
-    for(const FNetCordVisual& Cord:NetCords)
+    for(int32 Index=0;Index<2;++Index)
     {
-        FTransform Updated=Cord.RestTransform;
-        Updated.AddToTranslation(Cord.Outward*(90.f*NetPulse[Cord.GoalIndex]*Cord.Weight));
-        GoalNetVisual->UpdateInstanceTransform(Cord.InstanceIndex,Updated,false,false,true);
+        NetWaveAge[Index]+=DeltaSeconds;
+        UploadNetDeformation(Index);
     }
-    GoalNetVisual->MarkRenderStateDirty();
     bNetVisualDirty=NetPulse[0]>0.f||NetPulse[1]>0.f;
+}
+
+void AAscendFootballPitch::UploadNetDeformation(int32 GoalIndex)
+{
+    if(!NetDisplacements.IsValidIndex(GoalIndex)||!NetDisplacements[GoalIndex]||
+        !NetDisplacements[GoalIndex]->GetResource())return;
+    FFloat16Color* Pixels=new FFloat16Color[NetTextureColumns*NetTextureRows];
+    FMemory::Memzero(Pixels,NetTextureColumns*NetTextureRows*sizeof(FFloat16Color));
+    for(int32 Panel=0;Panel<4;++Panel)
+    {
+        const int32 Columns=(Panel==1||Panel==2)?15:48;
+        const int32 Rows=Panel==3?15:16;
+        for(int32 Row=0;Row<=Rows;++Row)for(int32 Column=0;Column<=Columns;++Column)
+        {
+            const float U=float(Column)/Columns,V=float(Row)/Rows;
+            const float Envelope=FMath::Sin(PI*U)*FMath::Sin(PI*V);
+            const float Wave=NetPulse[GoalIndex]*Envelope*
+                FMath::Sin(NetWaveAge[GoalIndex]*18.f-V*9.f-U*4.f);
+            FVector Offset;
+            if(Panel==0)Offset=FVector(85.f*Wave,0,20.f*Wave);
+            else if(Panel==3)Offset=FVector(30.f*Wave,0,35.f*Wave);
+            else Offset=FVector(55.f*Wave,(Panel==1?-1.f:1.f)*25.f*Wave,12.f*Wave);
+            const int32 Pixel=(Panel*NetPanelRows+Row)*NetTextureColumns+Column;
+            Pixels[Pixel]=FFloat16Color(FLinearColor(Offset.X,Offset.Y,Offset.Z,1.f));
+        }
+    }
+    NetDisplacements[GoalIndex]->UpdateTextureRegions(0,1,&NetTextureRegion,
+        NetTextureColumns*sizeof(FFloat16Color),sizeof(FFloat16Color),reinterpret_cast<uint8*>(Pixels),
+        [](uint8* Data,const FUpdateTextureRegion2D*){delete[] reinterpret_cast<FFloat16Color*>(Data);});
 }
 
 void AAscendFootballPitch::ResetMatchBall(AActor* Player)
@@ -378,6 +436,8 @@ void AAscendFootballPitch::Tick(float DeltaSeconds)
                 {
                     ScoredBalls.Add(TWeakObjectPtr<AAscendBall>(Ball));
                     ++GoalCount;LastGoalTime=GetWorld()->GetTimeSeconds();
+                    const int32 GoalIndex=End==EAscendGoalEnd::NegativeX?0:1;
+                    NetPulse[GoalIndex]=1.f;NetWaveAge[GoalIndex]=0.f;bNetVisualDirty=true;
                     OnGoalScored.Broadcast(Ball,End);
                 }
             }
