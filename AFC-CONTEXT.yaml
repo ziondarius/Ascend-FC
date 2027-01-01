@@ -18,7 +18,7 @@ workflows:
     readiness: 'Bump once, clean and compile the editor with the platform-appropriate toolchain, verify only the latest module and embedded version remain, commit, push to the current GitHub branch and confirm a clean synchronized checkout. Never report ready on failure.'
     post_push_status:
       destination: '#zi-za-afc in the Zod Academy Slack workspace'
-      mention: '@Zion'
+      mention: '@Zion and @Zander'
       when: 'After each successful GitHub push for a code, project, configuration, context, setup, or guidance change; do not announce an unpushed or failed change as available.'
       include: 'Short change summary, project test version, branch, commit hash, platform and Unreal 5.9 build result, plus the exact branch/version/hash Zion should check out. State if a platform or visual check was not performed.'
       delivery: 'Use the connected Slack integration and post the status in the channel. If Slack delivery is unavailable or fails, report that clearly; do not claim notification was sent.'
@@ -71,6 +71,7 @@ source_roots:
   - Build/
   - AscendFC.uproject
 project_facts:
+  practice_scene: 'The Entry map starts empty. AscendPrototypeGameMode spawns the pitch and ball and adds daylight when no directional light exists. A visible HUD alone does not confirm the pitch, player or ball rendered.'
   unreal_test_version:
     file: Config/AscendVersion.txt
     format: 0.1.N
@@ -92,6 +93,7 @@ project_facts:
     - Controller-Mappings.json
     - Controller-Layout-v2.html
 working_preferences:
+  - 'Refresh this context with the project changes from each completed task before pushing. Follow workflows.finish_iteration.post_push_status after every verified push.'
   - 'Preserve existing Unreal assets and generated folders; avoid broad cleanup.'
   - 'Distinguish verified implementation from proposed design and reported status.'
   - 'Clean rebuilds and version checks are required by default. Run additional tests when requested.'

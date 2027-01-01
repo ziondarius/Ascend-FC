@@ -2,6 +2,8 @@
 #include "AscendBall.h"
 #include "AscendFootballPitch.h"
 #include "AscendPlayerCharacter.h"
+#include "Components/LightComponent.h"
+#include "Engine/DirectionalLight.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
 #include "EngineUtils.h"
@@ -62,6 +64,25 @@ void AAscendPrototypeGameMode::StartPlay()
 {
     Super::StartPlay();
     if(!GetWorld())return;
+
+    // Entry has no daylight of its own. Leave authored lighting alone.
+    UWorld* World = GetWorld();
+    if (World->GetNetMode() != NM_DedicatedServer && !TActorIterator<ADirectionalLight>(World))
+    {
+        auto AddDaylight = [World](FRotator Rotation, float Intensity, bool bShadows)
+        {
+            if (ADirectionalLight* Light = World->SpawnActor<ADirectionalLight>(FVector::ZeroVector, Rotation))
+            {
+                ULightComponent* Component = Light->GetLightComponent();
+                Component->SetMobility(EComponentMobility::Movable);
+                Component->SetIntensity(Intensity);
+                Component->SetCastShadows(bShadows);
+            }
+        };
+        AddDaylight(FRotator(-52, 40, 0), 4.0f, true);
+        AddDaylight(FRotator(-32, -140, 0), 1.2f, false);
+    }
+
     GetWorld()->SpawnActor<AAscendFootballPitch>(AAscendFootballPitch::StaticClass(),FVector::ZeroVector,FRotator::ZeroRotator);
     GetWorld()->SpawnActor<AAscendBall>(AAscendBall::StaticClass(),FVector(260,0,13),FRotator::ZeroRotator);
     if(APlayerController* PC=GetWorld()->GetFirstPlayerController())

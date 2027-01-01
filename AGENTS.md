@@ -15,6 +15,8 @@ Unless explicitly instructed otherwise, commit and push every completed project 
 3. Fix failures and retry. A failed build retry reuses the staged bump. If only push failed, resolve the push and verify the same commit without another bump or force push. Rebuild if source changes.
 4. Only report ready after a successful clean rebuild, no stale editor module or running old session, a clean checkout and matching GitHub tip. Report branch, commit, game version, host platform and Unreal installation. The top-left HUD stays visible during Play; distinguish binary checks from visual verification. A build on one host is not cross-platform verification. Preserve assets, saves and Git history.
 
+5. Include a concise update to [AFC-CONTEXT.yaml](AFC-CONTEXT.yaml) in the same commit for every prompt that changes the project. After each verified push, automatically post one status in Zod Academy Slack #zi-za-afc mentioning both Zion and Zander. This handoff is authorized: summarize the change, version, branch, commit link, host and Unreal build result, visual checks and remaining gaps. Confirm delivery or report failure; never announce a failed push as available.
+
 ## Version control
 
 - This project uses Git. The verified `origin` remote is `https://github.com/ziondarius/Ascend-FC.git`.
