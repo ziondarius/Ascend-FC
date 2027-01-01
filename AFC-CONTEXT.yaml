@@ -71,7 +71,7 @@ source_roots:
   - Build/
   - AscendFC.uproject
 project_facts:
-  practice_scene: 'The Entry map starts empty. AscendPrototypeGameMode spawns the pitch and ball and adds daylight when no directional light exists. A visible HUD alone does not confirm the pitch, player or ball rendered.'
+  practice_scene: 'The Entry map starts empty. AscendPrototypeGameMode spawns the pitch and ball and adds one movable sun if no directional light exists. Check for a visible pitch, player and ball, not just the HUD. Two equal-priority suns produced an on-screen warning in v0.1.6.'
   unreal_test_version:
     file: Config/AscendVersion.txt
     format: 0.1.N

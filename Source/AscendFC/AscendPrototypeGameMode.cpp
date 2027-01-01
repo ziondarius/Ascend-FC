@@ -69,18 +69,11 @@ void AAscendPrototypeGameMode::StartPlay()
     UWorld* World = GetWorld();
     if (World->GetNetMode() != NM_DedicatedServer && !TActorIterator<ADirectionalLight>(World))
     {
-        auto AddDaylight = [World](FRotator Rotation, float Intensity, bool bShadows)
+        if (ADirectionalLight* Sun = World->SpawnActor<ADirectionalLight>(FVector::ZeroVector, FRotator(-52, 40, 0)))
         {
-            if (ADirectionalLight* Light = World->SpawnActor<ADirectionalLight>(FVector::ZeroVector, Rotation))
-            {
-                ULightComponent* Component = Light->GetLightComponent();
-                Component->SetMobility(EComponentMobility::Movable);
-                Component->SetIntensity(Intensity);
-                Component->SetCastShadows(bShadows);
-            }
-        };
-        AddDaylight(FRotator(-52, 40, 0), 4.0f, true);
-        AddDaylight(FRotator(-32, -140, 0), 1.2f, false);
+            Sun->GetLightComponent()->SetMobility(EComponentMobility::Movable);
+            Sun->GetLightComponent()->SetIntensity(1.25f);
+        }
     }
 
     GetWorld()->SpawnActor<AAscendFootballPitch>(AAscendFootballPitch::StaticClass(),FVector::ZeroVector,FRotator::ZeroRotator);
