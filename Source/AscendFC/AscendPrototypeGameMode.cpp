@@ -3,6 +3,8 @@
 #include "AscendFootballPitch.h"
 #include "AscendPlayerCharacter.h"
 #include "Engine/World.h"
+#include "Engine/DirectionalLight.h"
+#include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
 
 void AAscendTestHUD::DrawHUD()
@@ -27,6 +29,11 @@ void AAscendPrototypeGameMode::StartPlay()
 {
     Super::StartPlay();
     if(!GetWorld())return;
+    // The empty Entry map has no sunlight for the lit turf and cord materials.
+    if(!TActorIterator<ADirectionalLight>(GetWorld()))
+    {
+        GetWorld()->SpawnActor<ADirectionalLight>(FVector::ZeroVector,FRotator(-55,35,0));
+    }
     GetWorld()->SpawnActor<AAscendFootballPitch>(AAscendFootballPitch::StaticClass(),FVector::ZeroVector,FRotator::ZeroRotator);
     GetWorld()->SpawnActor<AAscendBall>(AAscendBall::StaticClass(),FVector(260,0,13),FRotator::ZeroRotator);
     if(APlayerController* PC=GetWorld()->GetFirstPlayerController())

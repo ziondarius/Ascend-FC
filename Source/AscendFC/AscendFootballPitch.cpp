@@ -1,5 +1,9 @@
 #include "AscendFootballPitch.h"
 #include "AscendBall.h"
+#include "AscendGoalNet.h"
+#include "Camera/CameraComponent.h"
+#include "GameFramework/PlayerController.h"
+#include "Components/SphereComponent.h"
 #include "AscendPlayerCharacter.h"
 #include "Components/BoxComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
@@ -23,6 +27,24 @@ AAscendFootballPitch::AAscendFootballPitch()
     if(Material.Succeeded())ShapeMaterial=Material.Object;
     Ground=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("PitchSurface"));Ground->SetupAttachment(Root);
     if(PlaneMesh.Succeeded())Ground->SetStaticMesh(PlaneMesh.Object);
+    static ConstructorHelpers::FObjectFinder<UMaterialInterface> Grass(TEXT("/Game/Pitch/M_MatchTurf.M_MatchTurf"));
+    TurfMaterial=Grass.Object;
+    Turf=CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Ryegrass"));
+    Turf->SetupAttachment(Root);
+    Turf->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    PositiveNet=CreateDefaultSubobject<UAscendGoalNet>(TEXT("PositiveNet"));
+    NegativeNet=CreateDefaultSubobject<UAscendGoalNet>(TEXT("NegativeNet"));
+    PositiveNet->SetupAttachment(Root);
+    NegativeNet->SetupAttachment(Root);
+    PlayerBarriers=CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("NetPawnBarriers"));
+    PlayerBarriers->SetupAttachment(Root);
+    PlayerBarriers->SetVisibility(false);
+    PlayerBarriers->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+    PlayerBarriers->SetCollisionResponseToAllChannels(ECR_Ignore);
+    PlayerBarriers->SetCollisionResponseToChannel(ECC_Pawn,ECR_Block);
+#if !UE_BUILD_SHIPPING
+    CreateDefaultSubobject<UCameraComponent>(TEXT("NetCamera"))->SetupAttachment(Root);
+#endif
     Ground->SetCollisionProfileName(TEXT("BlockAll"));
     Markings=CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("PitchMarkings"));Markings->SetupAttachment(Root);
     Markings->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -33,6 +55,7 @@ AAscendFootballPitch::AAscendFootballPitch()
     if(CubeMesh.Succeeded())
     {
         Markings->SetStaticMesh(CubeMesh.Object);BoundaryAndGoalCollision->SetStaticMesh(CubeMesh.Object);
+        PlayerBarriers->SetStaticMesh(CubeMesh.Object);
         GoalFrame->SetStaticMesh(CubeMesh.Object);
     }
     auto MakeZone=[this](const TCHAR* Name)
@@ -89,6 +112,23 @@ void AAscendFootballPitch::BuildPitch()
         Ground->SetMaterial(0,Color(FLinearColor(0.055f,0.27f,0.075f)));
         Markings->SetMaterial(0,Color(FLinearColor(0.95f,0.95f,0.90f)));
     }
+    // M_MatchTurf paints its lines in local units of 500 cm on a 105 x 68 m field.
+    // Keep the original collision plane and fit the shader's field to the playable area.
+    Ground->SetVisibility(!TurfMaterial);
+    Markings->SetVisibility(!TurfMaterial);
+    if(TurfMaterial)
+    {
+        const FVector Scale(500.0*L/10500.0,500.0*W/6800.0,1);
+        const double U=(X+Runoff)/Scale.X, V=(Y+Runoff)/Scale.Y;
+        Turf->SetRelativeScale3D(Scale);
+        Turf->SetRelativeLocation(FVector(0,0,-8));
+        TArray<FVector> Normals;
+        Normals.Init(FVector::UpVector,4);
+        Turf->CreateMeshSection_LinearColor(0,{{-U,-V,0},{U,-V,0},{U,V,0},{-U,V,0}},
+            {0,2,1,0,3,2},Normals,{{0,0},{1,0},{1,1},{0,1}},{},{},false);
+        Turf->SetMaterial(0,TurfMaterial);
+    }
+    PlayerBarriers->ClearInstances();
     auto Line=[this](FVector A,FVector B)
     {
         A.Z=-5.f;B.Z=-5.f;AddLineBetween(A,B,12.f);
@@ -113,11 +153,19 @@ void AAscendFootballPitch::BuildPitch()
     {
         AddBarrier({0,S*(OuterY+WallT/2),WallH/2-8},{2*OuterX+2*WallT,WallT,WallH});
         AddBarrier({S*(OuterX+WallT/2),0,WallH/2-8},{WallT,2*OuterY,WallH});
-        const float GX=S*X,BackX=S*(X+GoalDepth),NetH=255.f,NetT=18.f;
-        AddBarrier({BackX,0,NetH/2-8},{NetT,GoalHalf*2,NetH});
-        AddBarrier({(GX+BackX)/2,-GoalHalf,NetH/2-8},{GoalDepth,NetT,NetH});
-        AddBarrier({(GX+BackX)/2,GoalHalf,NetH/2-8},{GoalDepth,NetT,NetH});
-        AddBarrier({(GX+BackX)/2,0,NetH-8},{GoalDepth,GoalHalf*2,NetT});
+        const float GX=S*X;
+        UAscendGoalNet* Net=S>0?PositiveNet.Get():NegativeNet.Get();
+        Net->SetRelativeLocationAndRotation(FVector(GX,0,-8),FRotator(0,S>0?0:180,0));
+        Net->BuildNet(Markings->GetMaterial(0));
+        // Pawn-only barriers keep players inside the goal without stopping shots.
+        auto Barrier=[this](FVector Center,FVector Size)
+        {
+            PlayerBarriers->AddInstance(FTransform(FRotator::ZeroRotator,Center,Size/CmPerM));
+        };
+        Barrier({GX+S*GoalDepth,0,114},{10,GoalHalf*2,244});
+        for(float Side:{-1.f,1.f})
+            Barrier({GX+S*GoalDepth/2,Side*GoalHalf,114},{GoalDepth,10,244});
+        Barrier({GX+S*GoalDepth/2,0,236},{GoalDepth,GoalHalf*2,10});
         AddGoalFrame({GX,-GoalHalf,116},{12,12,244});AddGoalFrame({GX,GoalHalf,116},{12,12,244});
         AddGoalFrame({GX,0,CrossbarHeight-8},{12,GoalHalf*2,12});
     }
@@ -138,6 +186,9 @@ void AAscendFootballPitch::BuildPitch()
 void AAscendFootballPitch::ResetBall(AAscendBall* Ball)
 {
     if(!IsValid(Ball))return;
+    GoalResetRemaining=0;
+    PositiveNet->ResetContact();
+    NegativeNet->ResetContact();
     const FVector Center=GetActorTransform().TransformPosition(FVector(0,0,-8.f+AAscendBall::Radius+2.f));
     Ball->ResetToLocation(Center);
 }
@@ -153,10 +204,59 @@ void AAscendFootballPitch::ResetMatchBall(AActor* Player)
     if(It)ResetBall(*It);
 }
 
+#if !UE_BUILD_SHIPPING
+void AAscendFootballPitch::FireNetShot(APlayerController& Controller,AAscendBall& Ball,float Sign)
+{
+    const float X=LengthMeters*CmPerM/2;
+    UCameraComponent* Camera=FindComponentByClass<UCameraComponent>();
+    const FVector Eye(Sign*(X-970),-540,305);
+    Camera->SetRelativeLocationAndRotation(Eye,(FVector(Sign*(X+70),0,95)-Eye).Rotation());
+    Camera->SetFieldOfView(65);
+    if(Controller.GetViewTarget()!=this)PreviousView=Controller.GetViewTarget();
+    Controller.SetViewTarget(this);
+    ShotRemaining=2.8f;
+    GoalResetRemaining=0;
+    PositiveNet->ResetContact();
+    NegativeNet->ResetContact();
+    Ball.ResetToLocation(GetActorTransform().TransformPosition(FVector(Sign*(X-850),0,14)));
+    Ball.KickAway(GetActorTransform().TransformVectorNoScale(FVector(Sign*2300,0,460)));
+}
+#endif
+
 void AAscendFootballPitch::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
     if(!GetWorld()||!GetWorld()->IsGameWorld())return;
+    if(!MatchBall.IsValid())
+    {
+        TActorIterator<AAscendBall> It(GetWorld());
+        if(It)MatchBall=*It;
+    }
+    AAscendBall* Current=MatchBall.Get();
+#if !UE_BUILD_SHIPPING
+    APlayerController* PC=GetWorld()->GetFirstPlayerController();
+    if(PC && Current)
+    {
+        if(PC->WasInputKeyJustPressed(EKeys::N))FireNetShot(*PC,*Current,1);
+        else if(PC->WasInputKeyJustPressed(EKeys::B))FireNetShot(*PC,*Current,-1);
+    }
+    if(ShotRemaining>0 && (ShotRemaining-=DeltaSeconds)<=0)
+    {
+        if(PC && PC->GetViewTarget()==this)PC->SetViewTarget(PreviousView.IsValid()?PreviousView.Get():PC->GetPawn());
+        ResetBall(Current);
+    }
+#endif
+    PositiveNet->Advance(Current,DeltaSeconds);
+    NegativeNet->Advance(Current,DeltaSeconds);
+#if !UE_BUILD_SHIPPING
+    if(ShotRemaining>0)return; // Never count debug shots as goals or out-of-bounds events.
+#endif
+    if(GoalResetRemaining>0)
+    {
+        GoalResetRemaining-=DeltaSeconds;
+        if(GoalResetRemaining<=0)ResetBall(Current);
+        return;
+    }
     TArray<AActor*> Candidates;
     TSet<AActor*> Unique;
     for(UBoxComponent* Zone:{OutOfBoundsZone.Get(),OtherOutOfBoundsZone.Get(),NegativeEndZone.Get(),PositiveEndZone.Get()})
@@ -177,7 +277,10 @@ void AAscendFootballPitch::Tick(float DeltaSeconds)
             if(FMath::Abs(P.X)>X+R && FMath::Abs(P.Y)+R<GoalHalf-6.f && P.Z+R<CrossbarHeight-14.f)
             {
                 const EAscendGoalEnd End=P.X<0?EAscendGoalEnd::NegativeX:EAscendGoalEnd::PositiveX;
-                ResetBall(Ball);OnGoalScored.Broadcast(Ball,End);
+                if(Ball->IsDribbled())Ball->EndDribble();
+                GoalResetRemaining=2.f;
+                OnGoalScored.Broadcast(Ball,End);
+                return;
             }
             else if(FMath::Abs(P.X)>X+R || FMath::Abs(P.Y)>Y+R)
             {

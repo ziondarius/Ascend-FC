@@ -44,6 +44,18 @@ protected:
     UPROPERTY(VisibleAnywhere) TObjectPtr<UBoxComponent> NegativeEndZone;
     UPROPERTY(VisibleAnywhere) TObjectPtr<UBoxComponent> PositiveEndZone;
 
+    UPROPERTY() TObjectPtr<class UProceduralMeshComponent> Turf;
+    UPROPERTY() TObjectPtr<class UMaterialInterface> TurfMaterial;
+    UPROPERTY() TObjectPtr<class UAscendGoalNet> PositiveNet;
+    UPROPERTY() TObjectPtr<class UAscendGoalNet> NegativeNet;
+    UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> PlayerBarriers;
+    TWeakObjectPtr<class AAscendBall> MatchBall;
+    float GoalResetRemaining = 0.f;
+#if !UE_BUILD_SHIPPING
+    void FireNetShot(APlayerController& Controller, AAscendBall& Ball, float Sign);
+    TWeakObjectPtr<AActor> PreviousView;
+    float ShotRemaining = 0.f;
+#endif
     TSet<TWeakObjectPtr<AActor>> OutsidePlayers;
     void BuildPitch();
     void AddMarking(FVector Center, FVector Size, float Yaw = 0.0f);
