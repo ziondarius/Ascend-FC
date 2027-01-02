@@ -239,6 +239,13 @@ void AAscendFootballPitch::Tick(float DeltaSeconds)
     {
         if(PC->WasInputKeyJustPressed(EKeys::N))FireNetShot(*PC,*Current,1);
         else if(PC->WasInputKeyJustPressed(EKeys::B))FireNetShot(*PC,*Current,-1);
+        else if(PC->WasInputKeyJustPressed(EKeys::RightMouseButton)
+            ||PC->WasInputKeyJustPressed(EKeys::Gamepad_FaceButton_Left))
+        {
+            const APawn* Player=PC->GetPawn();
+            const float PlayerX=Player?GetActorTransform().InverseTransformPosition(Player->GetActorLocation()).X:0.f;
+            FireNetShot(*PC,*Current,PlayerX>=0.f?1.f:-1.f);
+        }
     }
     if(ShotRemaining>0 && (ShotRemaining-=DeltaSeconds)<=0)
     {
