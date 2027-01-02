@@ -1,7 +1,7 @@
 metadata:
   project: Ascend FC
   version: '0.1.0'
-  last_updated: '2026-12-31'
+  last_updated: '2027-01-01'
   setup_status: incomplete
   purpose: 'Project navigation for future AI work. Unanswered and proposed fields are not project facts.'
 setup:
@@ -15,7 +15,7 @@ workflows:
     instructions: AGENTS.md
     command: 'python3 agent/finish.py "Commit subject"'
     policy: 'For every completed change, including code and setup, stage intended edits and immediately run the workflow unless explicitly instructed otherwise. Applies to Zion and Zander.'
-    readiness: 'Bump once, clean and compile the editor, verify only the latest module and embedded version remain, commit, push to the current GitHub branch and confirm a clean synchronized checkout. Never report ready on failure.'
+    readiness: 'Bump once, clean and compile the editor on the host platform, verify only the latest module and embedded version remain, commit, push to the current GitHub branch and confirm a clean synchronized checkout. Never report ready on failure.'
 information_sources:
   - name: Local project files
     kind: Unreal Engine project source, configuration, and assets
@@ -33,6 +33,7 @@ source_roots:
   - Build/
   - AscendFC.uproject
 project_facts:
+  legacy_arial_project_archive: 'The preserved ARIAL_FC Unreal Engine 5.9 source project is in LegacyProjects/ARIAL_FC on the arial-fc branch. The original OneDrive folder was not moved or deleted. Generated Unreal caches, binaries, and saves are intentionally excluded.'
   unreal_test_version:
     file: Config/AscendVersion.txt
     format: 0.1.N
